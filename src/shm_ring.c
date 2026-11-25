@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <signal.h>
 #include <unistd.h>
 
@@ -76,6 +77,14 @@ bool shm_ring_create(ShmRing *r, const char *name, uint32_t max_w, uint32_t max_
 	int old = shm_open(r->name, O_RDONLY, 0);
 	if(old >= 0)
 	{
+		/* 名稱是整台電腦共用的：別的使用者建立的同名區塊不要讀、也不要接手 */
+		struct stat ost;
+		if(fstat(old, &ost) != 0 || ost.st_uid != getuid() || (size_t)ost.st_size < RPB_SHM_HEADER_SIZE)
+		{
+			close(old);
+			LOGE("shm", "%s exists but is not ours (other owner or too small); choose another name with --shm", r->name);
+			return false;
+		}
 		void *hp = mmap(NULL, RPB_SHM_HEADER_SIZE, PROT_READ, MAP_SHARED, old, 0);
 		close(old);
 		if(hp != MAP_FAILED)

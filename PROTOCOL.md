@@ -82,6 +82,9 @@ With 4 slots at 60 fps a reader has about 50 ms to copy a frame.
 
 Both ports bind to `127.0.0.1` only. Change them with `--cmd-port` and `--telem-port`.
 
+Version 1 commands are not authenticated: any local program can send them. See
+[SECURITY.md](SECURITY.md#trust-model-on-your-mac) for what that means and what version 2 will add.
+
 ### Command (36 bytes)
 
 | Offset | Field | Type | Meaning |

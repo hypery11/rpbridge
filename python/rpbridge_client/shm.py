@@ -59,6 +59,12 @@ def _open(name: str, create: bool, size: int = 0) -> mmap.mmap:
         if create:
             os.ftruncate(fd, size)
         st = os.fstat(fd)
+        # POSIX 共享記憶體的名稱是整台電腦共用的：別的使用者可以先建同名的區塊、餵假畫面。只接受自己建立、0600 的
+        if st.st_uid != os.getuid() or st.st_mode & 0o077:
+            raise PermissionError(f"shared memory {_path(name)} is not private to this user "
+                                  f"(owner uid {st.st_uid}, mode {oct(st.st_mode & 0o777)})")
+        if st.st_size < SHM_HEADER_SIZE:
+            raise ValueError(f"shared memory {_path(name)} is smaller than its header ({st.st_size} bytes)")
         return mmap.mmap(fd, st.st_size)
     finally:
         os.close(fd)

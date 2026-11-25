@@ -15,6 +15,7 @@ import fcntl
 import os
 import signal
 import socket
+import stat
 import subprocess
 import tempfile
 import time
@@ -106,12 +107,31 @@ def free_udp_port(port: int, host: str = "127.0.0.1") -> None:
         time.sleep(0.1)
 
 
+def _lock_dir() -> Path:
+    """每個使用者自己的鎖檔資料夾（0700）：不放在共用的 /tmp，別的使用者沒辦法預先放符號連結或改內容。"""
+    d = Path(tempfile.gettempdir()) / f"opgta6-{os.getuid()}"
+    d.mkdir(mode=0o700, exist_ok=True)
+    st = os.lstat(d)
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077:
+        raise RuntimeError(f"{d} must be a private directory owned by you (mode 0700)")
+    return d
+
+
+def _open_lock(port: int) -> int:
+    path = _lock_dir() / f"controller_{port}.lock"
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid():
+        os.close(fd)
+        raise RuntimeError(f"{path} is not a regular file owned by you")
+    return fd
+
+
 def claim_controller(port: int, name: str, host: str = "127.0.0.1", takeover: bool = True) -> None:
     """成為 port（遙測埠）的唯一控制者。舊的控制程式會被請結束；takeover=False 時改成報錯。"""
     if port in _held:
         return
-    path = Path(tempfile.gettempdir()) / f"opgta6_controller_{port}.lock"
-    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    fd = _open_lock(port)
     t_end = time.monotonic() + 15.0
     asked = False
     while True:
@@ -126,7 +146,11 @@ def claim_controller(port: int, name: str, host: str = "127.0.0.1", takeover: bo
                 raise RuntimeError(f"another controller is running on port {port}: {' '.join(info)}")
             if pid and not asked:
                 asked = True
-                stop_pid(pid, " ".join(info[1:]))
+                # 鎖檔在私人資料夾裡、只有我們的程式會寫；拿不到鎖 = 寫入者還活著。仍確認它是 Python 行程再請它結束，
+                # 萬一內容過時（PID 被別的程式重用）也不會誤殺
+                cmd = _cmdline(pid)
+                if is_controller_cmdline(cmd) or "python" in cmd.lower():
+                    stop_pid(pid, " ".join(info[1:]))
             if time.monotonic() > t_end:
                 os.close(fd)
                 raise RuntimeError(f"could not take over controller lock for port {port} (holder: {' '.join(info)})")
