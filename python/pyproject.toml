@@ -1,0 +1,18 @@
+[project]
+name = "rpbridge-client"
+version = "0.1.0"
+description = "Python client for rpbridge: console frames from shared memory, controller commands over UDP"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+view = ["opencv-python>=4.8"]  # Frame.bgr() for NV12 frames and the viewer example
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["rpbridge_client"]

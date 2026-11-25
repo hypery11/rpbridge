@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 250" width="760" height="250" role="img" aria-label="Measured without a console: 60 fps frames, 0.9 ms to read a frame, 2 ms command to telemetry, watchdog at 105 ms, 39 of 39 interop checks and 77 unit tests passing.">
+  <style>
+    .h{font:600 18px -apple-system,"SF Pro Display","Segoe UI",Helvetica,Arial,sans-serif;fill:#e8eaed}
+    .v{font:700 34px -apple-system,"SF Pro Display","Segoe UI",Helvetica,Arial,sans-serif;fill:#34d399}
+    .s{font:400 14px -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif;fill:#9aa0a6}
+  </style>
+  <rect width="760" height="250" rx="18" fill="#0f1216"/>
+  <text x="28" y="44" class="h">No console needed: rpbridge selftest + the interop test</text>
+  <g>
+    <text x="28" y="104" class="v">60 fps</text><text x="28" y="128" class="s">720p NV12 into shared memory</text>
+    <text x="270" y="104" class="v">0.9 ms</text><text x="270" y="128" class="s">to read the newest frame</text>
+    <text x="510" y="104" class="v">2 ms</text><text x="510" y="128" class="s">command to telemetry</text>
+    <text x="28" y="186" class="v">105 ms</text><text x="28" y="210" class="s">stop sending: console neutral</text>
+    <text x="270" y="186" class="v">39 / 39</text><text x="270" y="210" class="s">end-to-end interop checks</text>
+    <text x="510" y="186" class="v">77</text><text x="510" y="210" class="s">unit tests (arbitration, pairing)</text>
+  </g>
+  <text x="28" y="238" class="s" style="font-size:12px">Mac mini M4 Pro, macOS 27.2. Reproduce: scripts/build.sh &amp;&amp; python3 tests/test_selftest_interop.py</text>
+</svg>

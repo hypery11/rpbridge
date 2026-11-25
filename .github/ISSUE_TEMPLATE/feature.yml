@@ -1,0 +1,17 @@
+name: Feature or client for another language
+description: Propose something new. Check the scope in CONTRIBUTING.md first.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you want to build or change, and why
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: This is for single-player or offline use and does not weaken the safety rules
+          required: true

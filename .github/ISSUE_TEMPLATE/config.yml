@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and show-and-tell
+    url: https://github.com/hypery11/rpbridge/discussions
+    about: Setup questions, ideas, and things you built with rpbridge
+  - name: Self-driving in games (openpilot-gta6)
+    url: https://github.com/hypery11/openpilot-gta6
+    about: Problems with driving, openpilot or the simulator belong there

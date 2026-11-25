@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" role="img" aria-label="PS5 streams to rpbridge over Remote Play; your program reads frames from shared memory and sends controller input over UDP; your physical controller always wins.">
+  <style>
+    .t{font:600 20px -apple-system,"SF Pro Display","Segoe UI",Helvetica,Arial,sans-serif;fill:#e8eaed}
+    .s{font:400 14px -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif;fill:#9aa0a6}
+    .l{font:500 13px ui-monospace,"SF Mono",Menlo,Consolas,monospace;fill:#9aa0a6}
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#34d399"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#60a5fa"/></marker>
+  </defs>
+  <rect width="960" height="300" rx="18" fill="#0f1216"/>
+  <rect x="24" y="70" width="180" height="120" rx="14" fill="#1a1f26" stroke="#2c333d"/>
+  <text x="44" y="110" class="t">PS5</text><text x="44" y="134" class="s">Remote Play on,</text><text x="44" y="154" class="s">your local network</text>
+  <rect x="330" y="50" width="280" height="160" rx="14" fill="#1a1f26" stroke="#34d399"/>
+  <text x="352" y="90" class="t">rpbridge</text>
+  <text x="352" y="116" class="s">libchiaki session, VideoToolbox</text>
+  <text x="352" y="138" class="s">decode, 500 Hz arbitration,</text>
+  <text x="352" y="160" class="s">watchdog, button allow-list</text>
+  <text x="352" y="190" class="l">headless · macOS · C</text>
+  <rect x="736" y="70" width="200" height="120" rx="14" fill="#1a1f26" stroke="#2c333d"/>
+  <text x="756" y="110" class="t">Your program</text><text x="756" y="134" class="s">any language,</text><text x="756" y="154" class="s">same Mac</text>
+  <path d="M204 112H326" stroke="#34d399" stroke-width="3" marker-end="url(#a)"/>
+  <path d="M326 150H208" stroke="#60a5fa" stroke-width="3" marker-end="url(#b)"/>
+  <text x="222" y="102" class="l">H.264 video</text><text x="222" y="170" class="l">controller</text>
+  <path d="M610 100H732" stroke="#34d399" stroke-width="3" marker-end="url(#a)"/>
+  <path d="M732 160H614" stroke="#60a5fa" stroke-width="3" marker-end="url(#b)"/>
+  <text x="673" y="90" class="l" text-anchor="middle">NV12 frames</text><text x="673" y="122" class="l" text-anchor="middle">/rpb_frames</text>
+  <text x="673" y="182" class="l" text-anchor="middle">UDP :47001 in</text><text x="673" y="202" class="l" text-anchor="middle">UDP :47002 out</text>
+  <rect x="330" y="236" width="280" height="44" rx="12" fill="#11261d" stroke="#1f5c45"/>
+  <text x="350" y="264" class="s" style="fill:#d1fae5">your controller on the Mac always wins</text>
+  <path d="M470 236V214" stroke="#1f5c45" stroke-width="2"/>
+</svg>

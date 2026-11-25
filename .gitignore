@@ -1,0 +1,10 @@
+build/
+third_party/
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.DS_Store
+# Your console registration is a key to your console. Never commit it.
+ps5_registration*.json
+*.plist

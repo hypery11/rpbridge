@@ -1,0 +1,13 @@
+version = 1
+
+# rpbridge links libchiaki statically, so it carries libchiaki's licence.
+[[annotations]]
+path = ["**"]
+precedence = "closest"
+SPDX-License-Identifier = "LicenseRef-AGPL-3.0-only-OpenSSL"
+
+# The wire protocol and the Python client are MIT, so any program can talk to rpbridge.
+[[annotations]]
+path = ["include/rpb_protocol.h", "PROTOCOL.md", "python/**", "examples/**"]
+precedence = "closest"
+SPDX-License-Identifier = "MIT"

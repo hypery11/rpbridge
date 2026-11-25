@@ -1,0 +1,44 @@
+name: Bug report
+description: Something does not build, connect, stream or control as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste your pairing file, account ID or PIN. Logs from rpbridge do not contain them.
+  - type: input
+    id: version
+    attributes:
+      label: rpbridge version and commit
+      description: "`build/rpbridge --version` and `git rev-parse --short HEAD`"
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac and macOS version
+      placeholder: "MacBook Pro M1, macOS 27.2"
+    validations:
+      required: true
+  - type: input
+    id: console
+    attributes:
+      label: Console model and system software version
+      description: "`build/rpbridge discover` prints the system version"
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network
+      options: [Console wired, Console Wi-Fi]
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The stderr output of the command, from start to the problem. Add -v for more detail.
+      render: text
