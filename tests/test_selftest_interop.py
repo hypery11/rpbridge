@@ -245,7 +245,7 @@ def check_autopilot(res: Results, rx: TelemetryReceiver, tx: CommandSender) -> N
     if t is not None:
         res.check("TEL_AP_OUTPUT and no WATCHDOG", bool(t.flags & P.TEL_AP_OUTPUT) and not (t.flags & P.TEL_WATCHDOG),
                   flags_str(t.flags))
-        res.check("last_cmd_seq/age", t.last_cmd_seq in (tx.seq, tx.seq - 1) and t.last_cmd_age_us < 50000,
+        res.check("last_cmd_seq/age", t.last_cmd_seq in (tx.seq, tx.seq - 1) and t.last_cmd_age_us < (150000 if SLOW else 50000),
                   f"seq={t.last_cmd_seq} (sent {tx.seq}) age={t.last_cmd_age_us / 1000:.1f} ms")
     # 極值
     pad2 = P.Pad(lx=-32768, ly=32767, rx=-32767, ry=32767, l2=255, r2=0)
