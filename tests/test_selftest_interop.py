@@ -42,6 +42,9 @@ from rpbridge_client.shm import FrameRingReader  # noqa: E402
 from rpbridge_client.udp import CommandSender, TelemetryReceiver  # noqa: E402
 
 SHM_NAME = "rpb_bridge_test"
+# 共用的 CI 虛擬機（GitHub Actions 設 CI=true）比真的 Mac 慢很多：時間相關的門檻放寬，功能檢查照樣嚴格
+SLOW = os.environ.get("CI") == "true" or "--slow" in sys.argv
+MIN_FPS = 25.0 if SLOW else 50.0
 CMD_PORT = 47101
 TELEM_PORT = 47102
 DEFAULT_RPBRIDGE = ROOT / "build" / "rpbridge"
@@ -191,7 +194,7 @@ def check_frames(res: Results, rx: TelemetryReceiver) -> None:
     dt = time.monotonic() - t0
     fps = n / dt
     res.number("shm_fps", f"{fps:.1f}")
-    res.check("Frame rate ~60 fps", 50.0 <= fps <= 65.0, f"{fps:.1f} fps ({n} frames / {dt:.2f} s)")
+    res.check("Frame rate ~60 fps", MIN_FPS <= fps <= 65.0, f"{fps:.1f} fps ({n} frames / {dt:.2f} s)")
     monotonic_idx = all(b > a for a, b in zip(idx, idx[1:]))
     res.check("frame_index increases", monotonic_idx and len(idx) > 10, f"{idx[0] if idx else '-'} -> {idx[-1] if idx else '-'}")
     if lat:
@@ -203,7 +206,7 @@ def check_frames(res: Results, rx: TelemetryReceiver) -> None:
     res.check("Writer alive (heartbeat)", r.writer_alive(), f"heartbeat age {r.heartbeat_age_s() * 1000:.1f} ms")
     t = wait_telem(rx, lambda t: t.frames_decoded > 0, 1.0)
     if t is not None:
-        res.check("Video statistics in telemetry", t.video_width == 1280 and t.video_height == 720 and 50 <= t.decode_fps <= 65,
+        res.check("Video statistics in telemetry", t.video_width == 1280 and t.video_height == 720 and MIN_FPS <= t.decode_fps <= 65,
                   f"frames_decoded={t.frames_decoded} {t.video_width}x{t.video_height} decode_fps={t.decode_fps:.2f}")
     r.close()
 
@@ -266,8 +269,10 @@ def check_coalescing(res: Results, rx: TelemetryReceiver, tx: CommandSender, bri
         d = nxt - time.monotonic()
         if d > 0:
             time.sleep(d)
-    time.sleep(0.03)
-    t, _ = rx.latest()
+    # 最後一個值最晚在下一次合併輸出（≤ 1/120 s）加一筆遙測（10 ms）後出現；慢機器上等久一點
+    t = wait_telem(rx, lambda t, last=last: t.output == last, 1.0 if SLOW else 0.3)
+    if t is None:
+        t, _ = rx.latest()
     res.check("The last value is always sent (coalescing never drops it)", t is not None and t.output == last,
               f"last sent lx={last.lx} r2={last.r2} -> output {pad_str(t.output) if t else '-'}")
     time.sleep(1.2)  # 等下一行 1 秒統計
@@ -466,6 +471,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--rpbridge", type=Path, default=DEFAULT_RPBRIDGE, help="path to the rpbridge executable")
     ap.add_argument("-v", "--verbose", action="store_true", help="print the rpbridge log")
+    ap.add_argument("--slow", action="store_true",
+                    help="slow machine (CI): accept lower frame rates; also on when CI=true")
     args = ap.parse_args(argv)
     return run_all(args.rpbridge.resolve(), args.verbose)
 
