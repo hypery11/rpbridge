@@ -3,7 +3,7 @@
 Python client for [rpbridge](../README.md). MIT-licensed.
 
 ```bash
-pip install -e python            # from the repository root; add [view] for OpenCV
+python3 -m venv .venv && .venv/bin/pip install -e "python[view]"   # from the repository root
 ```
 
 ```python

@@ -13,6 +13,6 @@ jobs:
       - name: Build and unit tests
         run: scripts/build.sh --jobs 3
       - name: Python client
-        run: python3 -m pip install -e python
+        run: python3 -m venv .venv && .venv/bin/pip install -e python
       - name: Interop test (no console)
-        run: python3 tests/test_selftest_interop.py
+        run: .venv/bin/python tests/test_selftest_interop.py

@@ -59,8 +59,8 @@ You need an Apple-silicon Mac, Homebrew, and a PS5 on the same network with Remo
 ```bash
 git clone https://github.com/hypery11/rpbridge.git && cd rpbridge
 scripts/build.sh                         # Homebrew packages, pinned chiaki-ng, build, unit tests (about a minute)
-pip3 install -e python                   # the Python client (numpy)
-python3 tests/test_selftest_interop.py   # no console needed: frames, telemetry, arbitration, watchdog, ESTOP
+python3 -m venv .venv && .venv/bin/pip install -e "python[view]"   # the Python client (numpy, OpenCV)
+.venv/bin/python tests/test_selftest_interop.py   # no console needed: frames, telemetry, arbitration, watchdog, ESTOP
 ```
 
 Pair with your console once. On the PS5 open **Settings → System → Remote Play → Link Device** to get an 8-digit
@@ -70,11 +70,11 @@ PIN, then:
 build/rpbridge discover                                   # finds the console and shows its IP
 build/rpbridge register --host 192.0.2.10 --psn-account-id 'AbCdEfGhIjk=' --pin 12345678
 build/rpbridge run --wake                                 # stream: /rpb_frames, UDP 47001 in / 47002 out
-python3 examples/watch.py                                 # see what your program sees
+.venv/bin/python examples/watch.py                        # see what your program sees
 ```
 
 `--psn-account-id` is your account's ID in base64. chiaki-ng's script prints it after a browser login:
-`pip3 install requests && python3 third_party/chiaki-ng/scripts/psn-account-id.py` (the build fetched chiaki-ng
+`.venv/bin/pip install requests && .venv/bin/python third_party/chiaki-ng/scripts/psn-account-id.py` (the build fetched chiaki-ng
 into `third_party/`). If you already paired chiaki-ng, import that pairing instead:
 `python3 tools/import_chiaki_registration.py --list`.
 
@@ -105,7 +105,7 @@ frame = frames.wait()                        # frame.nv12(), frame.gray(), frame
 CommandSender().send(Pad(lx=stick_from_float(0.3)), CMD_AUTOPILOT)
 ```
 
-The client is in [`python/`](python/) (`pip install -e python`). For other languages,
+The client is in [`python/`](python/) (`.venv/bin/pip install -e python`). For other languages,
 [PROTOCOL.md](PROTOCOL.md) has every byte. Both are MIT.
 
 ## Troubleshooting

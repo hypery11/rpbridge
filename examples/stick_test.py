@@ -4,7 +4,7 @@
 Run it in a menu or a safe spot. Touch your controller at any time to take over: rpbridge always lets the human win,
 and the console goes neutral within 100 ms after this script stops sending.
 
-  python3 examples/stick_test.py --seconds 4
+  .venv/bin/python examples/stick_test.py --seconds 4
 """
 
 import argparse

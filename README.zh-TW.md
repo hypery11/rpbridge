@@ -13,12 +13,12 @@
 ```bash
 git clone https://github.com/hypery11/rpbridge.git && cd rpbridge
 scripts/build.sh
-pip3 install -e python
-python3 tests/test_selftest_interop.py      # 不需要主機
+python3 -m venv .venv && .venv/bin/pip install -e "python[view]"
+.venv/bin/python tests/test_selftest_interop.py      # 不需要主機
 build/rpbridge discover
 build/rpbridge register --host 192.0.2.10 --psn-account-id 'AbCdEfGhIjk=' --pin 12345678   # PS5：設定 → 系統 → 遙控遊玩 → 連結裝置
 build/rpbridge run --wake
-python3 examples/watch.py
+.venv/bin/python examples/watch.py
 ```
 
 協定見 [PROTOCOL.md](PROTOCOL.md)（英文）。用 rpbridge 做的專案：[openpilot-gta6](https://github.com/hypery11/openpilot-gta6)（openpilot 在原廠 PS5 上開單機開放世界遊戲）。

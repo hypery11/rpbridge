@@ -4,7 +4,7 @@ Thanks for helping. rpbridge is small on purpose: a dependable Remote Play clien
 
 ## Good first contributions
 
-- Run `scripts/build.sh` and `python3 tests/test_selftest_interop.py` on your Mac and report anything that breaks,
+- Run `scripts/build.sh` and `.venv/bin/python tests/test_selftest_interop.py` on your Mac and report anything that breaks,
   with your macOS version and chip.
 - A client for another language (Rust, Go, Swift, Node, C#) in `examples/<language>/`, following
   [PROTOCOL.md](PROTOCOL.md). Include a test that runs against `rpbridge selftest`.
@@ -39,7 +39,7 @@ Out of scope, and closed without discussion:
 ```bash
 scripts/build.sh --debug        # Debug build
 build/rpbridge_unit_tests       # arbitration edge cases, pairing file read/write
-python3 tests/test_selftest_interop.py -v
+.venv/bin/python tests/test_selftest_interop.py -v
 ```
 
 Use non-default shared-memory names and ports in tests (the interop test does) so they never touch a running

@@ -3,7 +3,7 @@
 ## Evidence
 
 - [ ] `scripts/build.sh` (builds and runs the unit tests)
-- [ ] `python3 tests/test_selftest_interop.py`
+- [ ] `.venv/bin/python tests/test_selftest_interop.py`
 - [ ] Real-session decode statistics before and after (streaming changes only)
 
 ## Checklist

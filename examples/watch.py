@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Show what rpbridge receives from the console, with telemetry. Read-only: sends nothing.
 
-  python3 examples/watch.py            # needs `pip install -e "python[view]"`
-  python3 examples/watch.py --no-window
+  .venv/bin/python examples/watch.py      # after: python3 -m venv .venv && .venv/bin/pip install -e "python[view]"
+  .venv/bin/python examples/watch.py --no-window
 """
 
 import argparse
