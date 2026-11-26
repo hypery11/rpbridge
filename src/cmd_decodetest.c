@@ -1,6 +1,6 @@
-// rpbridge decodetest：不需要 PS5。把 H.264/H.265 Annex-B 基本串流（例如 ffmpeg 產生的 .h264）
-// 一張一張餵給和 run 完全相同的解碼路徑（libchiaki FFmpeg helper → VideoToolbox → NV12 → 共享記憶體），
-// 用來驗證硬體解碼與 NV12 轉換、量測解碼延遲。
+// rpbridge decodetest: no PS5 needed. Feeds an H.264/H.265 Annex-B elementary stream (e.g. an .h264 produced by ffmpeg)
+// frame by frame into exactly the same decode path as run (libchiaki FFmpeg helper -> VideoToolbox -> NV12 -> shared memory)
+// to verify hardware decoding and NV12 conversion and to measure decode latency.
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "commands.h"
 
@@ -128,7 +128,7 @@ int cmd_decodetest(int argc, char **argv)
 		return 1;
 	}
 
-	/* 用 FFmpeg 的 parser 把位元組串流切成「一張影格一個樣本」，和 libchiaki 影像接收端交出的單位相同 */
+	/* Use the FFmpeg parser to split the byte stream into "one frame per sample", the same unit the libchiaki video receiver hands out */
 	enum AVCodecID cid = chiaki_codec_is_h265(codec) ? AV_CODEC_ID_HEVC : AV_CODEC_ID_H264;
 	const AVCodec *pc = avcodec_find_decoder(cid);
 	AVCodecContext *pctx = avcodec_alloc_context3(pc);
@@ -153,7 +153,7 @@ int cmd_decodetest(int argc, char **argv)
 		{
 			uint8_t *out = NULL;
 			int out_size = 0;
-			/* 資料餵完後再用 NULL/0 呼叫，把最後一張影格沖出來 */
+			/* After all data is fed, call again with NULL/0 to flush out the last frame */
 			int used = av_parser_parse2(parser, pctx, &out, &out_size, eof ? NULL : p, eof ? 0 : left,
 					AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
 			if(used < 0)

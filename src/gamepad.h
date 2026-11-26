@@ -1,5 +1,5 @@
-// 實體手把（DualSense／Xbox…）：SDL2 GameController，只能在主執行緒初始化與 pump 事件。
-// 控制執行緒透過 gamepad_snapshot() 讀取最新狀態（有 mutex 保護）。
+// Physical gamepads (DualSense/Xbox/...): SDL2 GameController; initialization and event pumping must happen on the main thread only.
+// The control thread reads the latest state via gamepad_snapshot() (mutex-protected).
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #pragma once
 
@@ -9,17 +9,17 @@
 #include <stdint.h>
 
 typedef struct {
-	bool present;       /* 至少一支手把 */
+	bool present;       /* at least one gamepad */
 	int count;
-	rpb_pad_t pad;      /* 所有手把合併（buttons OR、扳機取大、搖桿取絕對值大者；同 chiaki_controller_state_or） */
-	uint64_t t_ns;      /* 最後更新時間 */
+	rpb_pad_t pad;      /* all gamepads merged (buttons OR'd, triggers take the max, sticks take the one with the larger absolute value; same as chiaki_controller_state_or) */
+	uint64_t t_ns;      /* last update time */
 } GamepadState;
 
-/* 主執行緒呼叫。失敗時（例如 SDL 無法初始化）回傳 false，之後 snapshot 一律回傳「無手把」。 */
+/* Call on the main thread. Returns false on failure (e.g. SDL cannot be initialized); after that, snapshot always reports "no gamepad". */
 bool gamepad_init(void);
-/* 主執行緒呼叫：處理 SDL 事件（插拔）並更新共享狀態。 */
+/* Call on the main thread: processes SDL events (hotplug) and updates the shared state. */
 void gamepad_pump(void);
 void gamepad_shutdown(void);
 
-/* 任何執行緒皆可呼叫。未初始化時回傳 present = false。 */
+/* Callable from any thread. Returns present = false when not initialized. */
 void gamepad_snapshot(GamepadState *out);

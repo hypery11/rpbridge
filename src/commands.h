@@ -1,4 +1,4 @@
-// 子命令進入點與共用的 discovery 工具。
+// Subcommand entry points and shared discovery helpers.
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #pragma once
 
@@ -30,15 +30,15 @@ typedef struct {
 	char running_app_name[128];
 } DiscoveredHost;
 
-/* 送 SRCH（只有 discovery 封包）。host == NULL 時廣播（255.255.255.255 + 各網卡廣播位址）。
- * 收集 timeout_s 秒內的回應（stop_on_first 時收到第一個就返回）。回傳主機數，-1 = 網路錯誤。 */
+/* Sends SRCH (discovery packets only). Broadcasts when host == NULL (255.255.255.255 + each interface's broadcast address).
+ * Collects responses within timeout_s seconds (with stop_on_first, returns on the first one). Returns the number of hosts, -1 = network error. */
 int discovery_probe(ChiakiLog *log, const char *host, double timeout_s, DiscoveredHost *out, int max, bool stop_on_first);
 
 const char *discovery_state_name(int state);
 
-/* 送喚醒封包；wait_s > 0 時等主機回報 ready。成功回傳 0。 */
+/* Sends the wake packet; if wait_s > 0, waits for the host to report ready. Returns 0 on success. */
 int rp_wake_host(ChiakiLog *log, const Registration *reg, const char *host, double wait_s);
 
-/* 共用：SIGINT/SIGTERM → g_stop_requested = 1 */
+/* Shared: SIGINT/SIGTERM -> g_stop_requested = 1 */
 extern volatile int g_stop_requested;
 void install_signal_handlers(void);

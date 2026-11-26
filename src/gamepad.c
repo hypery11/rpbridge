@@ -1,4 +1,4 @@
-// 實體手把實作（SDL2 API；Homebrew 的 sdl2-compat 底層是 SDL3）。
+// Physical gamepad implementation (SDL2 API; Homebrew's sdl2-compat is SDL3 underneath).
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "gamepad.h"
 
@@ -45,7 +45,7 @@ static const struct {
 	{ SDL_CONTROLLER_BUTTON_BACK, CHIAKI_CONTROLLER_BUTTON_SHARE },
 	{ SDL_CONTROLLER_BUTTON_GUIDE, CHIAKI_CONTROLLER_BUTTON_PS },
 	{ SDL_CONTROLLER_BUTTON_TOUCHPAD, CHIAKI_CONTROLLER_BUTTON_TOUCHPAD },
-	/* MISC1（DualSense 麥克風鍵、Xbox 分享鍵）與背鍵不對應任何 PS 按鈕，與 chiaki-ng 相同 */
+	/* MISC1 (DualSense mic button, Xbox share button) and the back paddles do not map to any PS button, same as chiaki-ng */
 };
 
 static inline int16_t max_abs16(int16_t a, int16_t b)
@@ -62,7 +62,7 @@ static void open_pad(int device_index)
 	SDL_JoystickID id = SDL_JoystickGetDeviceInstanceID(device_index);
 	for(int i = 0; i < MAX_PADS; i++)
 		if(g_pads[i].ctrl && g_pads[i].id == id)
-			return; /* 已開啟 */
+			return; /* already open */
 	for(int i = 0; i < MAX_PADS; i++)
 	{
 		if(g_pads[i].ctrl)
@@ -100,9 +100,9 @@ bool gamepad_init(void)
 {
 	memset(g_pads, 0, sizeof(g_pads));
 	memset(&g_state, 0, sizeof(g_state));
-	SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");             /* SIGINT/SIGTERM 由 rpbridge 自己處理 */
-	SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"); /* 沒有視窗／不在前景也要收手把事件 */
-	SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0"); /* 依位置對應（與 chiaki-ng 相同） */
+	SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");             /* rpbridge handles SIGINT/SIGTERM itself */
+	SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1"); /* receive gamepad events even with no window / when not in the foreground */
+	SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0"); /* map by position (same as chiaki-ng) */
 	if(SDL_Init(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0)
 	{
 		LOGW("pad", "SDL_Init failed: %s (physical gamepads disabled)", SDL_GetError());
@@ -125,7 +125,7 @@ void gamepad_pump(void)
 {
 	if(!g_inited)
 		return;
-	/* GameController.framework 的插拔通知走主執行緒的 run loop；CLI 程式沒有 NSApplication，順手跑一下 */
+	/* GameController.framework delivers hotplug notifications through the main thread's run loop; a CLI program has no NSApplication, so run it here while we are at it */
 	CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0, true);
 
 	SDL_Event ev;
@@ -158,7 +158,7 @@ void gamepad_pump(void)
 		for(size_t b = 0; b < sizeof(k_button_map) / sizeof(k_button_map[0]); b++)
 			if(SDL_GameControllerGetButton(c, k_button_map[b].sdl))
 				buttons |= k_button_map[b].chiaki;
-		/* SDL 軸已是 int16；扳機 0..32767 → 0..255（>> 7，與 chiaki-ng 相同） */
+		/* SDL axes are already int16; triggers 0..32767 -> 0..255 (>> 7, same as chiaki-ng) */
 		int16_t lx = SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_LEFTX);
 		int16_t ly = SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_LEFTY);
 		int16_t rx = SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_RIGHTX);

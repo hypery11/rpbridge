@@ -1,4 +1,4 @@
-// rpbridge wake：用註冊檔裡的 regist key 送 PS5 喚醒封包（WAKEUP，discovery 埠 9302）。
+// rpbridge wake: send the PS5 a wake-up packet (WAKEUP, discovery port 9302) using the regist key from the registration file.
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "commands.h"
 
@@ -13,7 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* run --wake 也用這個。 */
+/* Also used by run --wake. */
 int rp_wake_host(ChiakiLog *log, const Registration *reg, const char *host, double wait_s)
 {
 	uint64_t cred = 0;

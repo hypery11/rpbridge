@@ -1,4 +1,4 @@
-// 本機 UDP 實作。
+// Local UDP implementation.
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "udp_io.h"
 
@@ -21,7 +21,7 @@ bool cmd_parse(const uint8_t *buf, size_t len, rpb_cmd_t *out)
 	if(len != sizeof(rpb_cmd_t))
 		return false;
 	rpb_cmd_t c;
-	memcpy(&c, buf, sizeof(c)); /* little-endian 主機（arm64），直接複製 */
+	memcpy(&c, buf, sizeof(c)); /* little-endian host (arm64), copy directly */
 	if(c.magic != RPB_CMD_MAGIC || c.version != RPB_PROTOCOL_VERSION)
 		return false;
 	*out = c;
@@ -66,7 +66,7 @@ bool cmd_receiver_drain(CmdReceiver *rx, rpb_cmd_t *latest)
 		{
 			if(errno == EINTR)
 				continue;
-			break; /* EAGAIN：佇列已清空 */
+			break; /* EAGAIN: queue drained */
 		}
 		rx->rx_packets++;
 		rpb_cmd_t c;
@@ -118,7 +118,7 @@ void telem_sender_send(TelemSender *tx, const rpb_telem_t *t)
 	if(n == (ssize_t)sizeof(*t))
 		tx->tx_packets++;
 	else
-		tx->tx_errors++; /* 沒有人在聽也沒關係 */
+		tx->tx_errors++; /* fine if nobody is listening */
 }
 
 void telem_sender_close(TelemSender *tx)

@@ -1,4 +1,4 @@
-// 內容指紋（重複影格偵測），說明見 content_fp.h。
+// Content fingerprint (duplicate-frame detection); see content_fp.h for details.
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "content_fp.h"
 

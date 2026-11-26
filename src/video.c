@@ -1,4 +1,4 @@
-// 影像解碼與寫入共享記憶體。
+// Video decoding and writing to shared memory.
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "video.h"
 
@@ -61,11 +61,11 @@ bool video_sample_cb(uint8_t *buf, size_t buf_size, int32_t frames_lost, bool fr
 		v->log_lost += (uint64_t)frames_lost;
 	}
 	v->sample_t_ns = mono_ns();
-	/* 送進解碼器；frame_available_cb 會在這個呼叫裡（同一執行緒）被呼叫 */
+	/* Feed the decoder; frame_available_cb is invoked within this call (same thread) */
 	return chiaki_ffmpeg_decoder_video_sample_cb(buf, buf_size, frames_lost, frame_recovered, &v->dec);
 }
 
-/* ---------------- 像素格式轉換 → 緊密排列 NV12 ---------------- */
+/* ---------------- Pixel format conversion -> tightly packed NV12 ---------------- */
 
 static void copy_plane(uint8_t *dst, size_t dst_stride, const uint8_t *src, size_t src_stride, size_t row_bytes, int rows)
 {
@@ -78,7 +78,7 @@ static void copy_plane(uint8_t *dst, size_t dst_stride, const uint8_t *src, size
 		memcpy(dst + (size_t)r * dst_stride, src + (size_t)r * src_stride, row_bytes);
 }
 
-/* 16-bit 樣本（P010：有效位元在高 10 位）→ 8-bit：取高位元組 */
+/* 16-bit samples (P010: significant bits in the top 10 bits) -> 8-bit: take the high byte */
 static void copy_plane_16_to_8(uint8_t *dst, size_t dst_stride, const uint8_t *src, size_t src_stride, int samples, int rows, int shift)
 {
 	for(int r = 0; r < rows; r++)
@@ -180,7 +180,7 @@ bool video_frame_to_nv12(Video *v, AVFrame *frame, uint8_t *dst_y, uint8_t *dst_
 		OSType fmt = 0;
 		if(copy_cvpixelbuffer((CVPixelBufferRef)(void *)frame->data[3], dst_y, dst_uv, w, h, &fmt))
 			return true;
-		/* 不認得的 CVPixelBuffer 格式：交給 FFmpeg 轉到系統記憶體再處理 */
+		/* Unrecognized CVPixelBuffer format: let FFmpeg transfer it to system memory, then process it */
 		av_frame_unref(v->sw_frame);
 		if(av_hwframe_transfer_data(v->sw_frame, frame, 0) < 0)
 			return false;
@@ -210,7 +210,7 @@ static void frame_available_cb(ChiakiFfmpegDecoder *dec, void *user)
 	ChiakiFfmpegFrame f = chiaki_ffmpeg_decoder_pull_frame(dec, &lost);
 	if(!f.frame)
 		return;
-	/* 解碼完成的時間點 = 影格可用時間 */
+	/* decode completion time = frame available time */
 	uint64_t t_cap = mono_ns();
 	AVFrame *frame = f.frame;
 	int w = frame->width, h = frame->height;

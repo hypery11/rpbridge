@@ -10,7 +10,7 @@
 #   3. Clone the chiaki-ng v1.10.1 tag into third_party/chiaki-ng (a pinned commit if the tag is missing),
 #      and init only the submodules libchiaki needs (nanopb, jerasure, gf-complete, curl)
 #   4. CMake + Ninja: build only libchiaki (GUI/CLI/tests/Steam Deck/setsu/Pi decoder/Opus/Speex off,
-#      FFmpeg decoder on), then build bridge/ -> build/rpbridge
+#      FFmpeg decoder on), then build the bridge -> build/rpbridge
 #
 # Usage: scripts/build.sh [--clean] [--jobs N] [--debug] [--no-install]
 #   --clean       Delete build first (libchiaki is rebuilt too)
@@ -24,23 +24,23 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # ---------------- Pinned versions ----------------
 CHIAKI_REPO="https://github.com/chiaki-ng/chiaki-ng.git"
 CHIAKI_TAG="v1.10.1"
-CHIAKI_TAG_COMMIT="f30da0aaeb96fc0026cc03683153f682352e7d7c"      # v1.10.1^{}（2026-11-03）
-CHIAKI_FALLBACK_COMMIT="43728af2e639fecb8a7af1cd68c29820a40de973" # main 2026-11-03（≈v1.10.1，lib/ 與標籤相同）
+CHIAKI_TAG_COMMIT="f30da0aaeb96fc0026cc03683153f682352e7d7c"      # v1.10.1^{} (2026-11-03)
+CHIAKI_FALLBACK_COMMIT="43728af2e639fecb8a7af1cd68c29820a40de973" # main 2026-11-03 (~v1.10.1, lib/ identical to the tag)
 CHIAKI_DIR="$ROOT/third_party/chiaki-ng"
-# libchiaki 只需要這四個子模組（test/munit、cpp-steam-tools、oboe、borealis 不需要）
+# libchiaki needs only these four submodules (test/munit, cpp-steam-tools, oboe, borealis are not needed)
 CHIAKI_SUBMODULES="third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl"
 
 VENV="$ROOT/third_party/.nanopb-venv"
 BUILD_DIR="$ROOT/build"
 
-# Homebrew 相依套件（2026-11 在 macOS 27.2 / Homebrew 7 驗證）：
-#   cmake 4.x、ninja、pkgconf（pkg-config）    建置工具
-#   ffmpeg                                   libavcodec/libavutil（VideoToolbox 硬體解碼）
-#   openssl@3                                libchiaki 與子模組 curl 的加密庫（不能用 openssl@4，見下方說明）
-#   json-c、miniupnpc、libevent               libchiaki 的必要相依（PSN／UPnP 程式碼一定會編進去）
-#   protobuf                                 protoc（產生 takion 協定描述）
-#   sdl2-compat                              SDL2 API（底層 SDL3）→ 實體手把
-#   python@3.12                              nanopb 產生器的 venv
+# Homebrew dependencies (verified 2026-11 on macOS 27.2 / Homebrew 7):
+#   cmake 4.x, ninja, pkgconf (pkg-config)   build tools
+#   ffmpeg                                   libavcodec/libavutil (VideoToolbox hardware decoding)
+#   openssl@3                                crypto library for libchiaki and the curl submodule (openssl@4 cannot be used, see the note below)
+#   json-c, miniupnpc, libevent              required libchiaki dependencies (the PSN/UPnP code is always compiled in)
+#   protobuf                                 protoc (generates the takion protocol descriptions)
+#   sdl2-compat                              SDL2 API (SDL3 underneath) -> physical controller
+#   python@3.12                              venv for the nanopb generator
 BREW_FORMULAE="cmake ninja pkgconf ffmpeg openssl@3 json-c miniupnpc libevent protobuf sdl2-compat python@3.12"
 
 BUILD_TYPE=Release
@@ -65,7 +65,7 @@ while [ $# -gt 0 ]; do
 	shift
 done
 
-# ---------------- 0. 環境 ----------------
+# ---------------- 0. Environment ----------------
 [ "$(uname -s)" = "Darwin" ] || die "Only macOS is supported"
 [ "$(uname -m)" = "arm64" ] || warn "This Mac is not Apple silicon ($(uname -m)); untested"
 xcrun --find clang >/dev/null 2>&1 || die "clang not found: install Xcode or the Command Line Tools first (xcode-select --install)"
@@ -79,22 +79,22 @@ fi
 BREW_PREFIX="$("$BREW" --prefix)"
 export PATH="$BREW_PREFIX/bin:$PATH"
 
-# 不要讓 brew install 順便更新、升級或清理別的套件（這台機器上還有其他人的建置）
+# Do not let brew install also update, upgrade or clean up other packages (this machine also hosts other people's builds)
 export HOMEBREW_NO_AUTO_UPDATE=1
 export HOMEBREW_NO_INSTALL_UPGRADE=1
 export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
 export HOMEBREW_NO_INSTALL_CLEANUP=1
 export HOMEBREW_NO_ENV_HINTS=1
 
-# /opt/homebrew/include 裡若有 openssl@4 的標頭，透過 CPATH 會蓋掉 openssl@3（子模組 curl 只能用 3）
+# If /opt/homebrew/include contains openssl@4 headers, they override openssl@3 via CPATH (the curl submodule only works with 3)
 unset CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH
 
-# ---------------- 1. Homebrew 套件 ----------------
+# ---------------- 1. Homebrew packages ----------------
 log "Checking Homebrew packages: $BREW_FORMULAE"
 MISSING=""
 for f in $BREW_FORMULAE; do
 	if ! "$BREW" list --versions "$f" >/dev/null 2>&1; then
-		# 舊版 Homebrew 的 SDL2 套件名是 sdl2
+		# older Homebrew versions name the SDL2 formula sdl2
 		if [ "$f" = "sdl2-compat" ] && "$BREW" list --versions sdl2 >/dev/null 2>&1; then
 			continue
 		fi
@@ -122,7 +122,7 @@ PY312="$("$BREW" --prefix python@3.12)/bin/python3.12"
 [ -x "$PY312" ] || PY312="$(command -v python3.12 || true)"
 [ -n "$PY312" ] || die "python3.12 not found"
 
-# ---------------- 2. nanopb 產生器的 Python venv ----------------
+# ---------------- 2. Python venv for the nanopb generator ----------------
 venv_ok() { [ -x "$VENV/bin/python" ] && "$VENV/bin/python" -c 'import google.protobuf, grpc_tools.protoc' >/dev/null 2>&1; }
 if venv_ok; then
 	log "nanopb venv is ready (${VENV})"
@@ -141,14 +141,14 @@ else
 	venv_ok || die "Could not create the nanopb venv"
 fi
 
-# ---------------- 3. chiaki-ng 原始碼 ----------------
+# ---------------- 3. chiaki-ng source ----------------
 remote_tag_commit() {
 	git ls-remote --tags "$CHIAKI_REPO" "refs/tags/$CHIAKI_TAG" "refs/tags/$CHIAKI_TAG^{}" 2>/dev/null \
 		| awk -v t="refs/tags/$CHIAKI_TAG" '$2==t"^{}"{p=$1} $2==t{q=$1} END{print (p!="" ? p : q)}'
 }
 
 checkout_pinned() {
-	# 在既有或新建的 repo 裡切到固定版本（標籤優先，否則固定 commit）
+	# check out the pinned version in an existing or newly created repo (tag preferred, otherwise the pinned commit)
 	local tag_commit
 	tag_commit="$(remote_tag_commit || true)"
 	if [ -n "$tag_commit" ]; then
@@ -260,5 +260,5 @@ Next steps:
   build/rpbridge discover                          # find the PS5
   build/rpbridge register --help                   # register (needs the PIN shown on the PS5 and your PSN account ID)
   build/rpbridge run --wake                        # Remote Play -> /rpb_frames + UDP 47001/47002
-  python3 tests/test_selftest_interop.py     # end-to-end test, no PS5 needed
+  .venv/bin/python tests/test_selftest_interop.py     # end-to-end test, no PS5 needed
 EOF

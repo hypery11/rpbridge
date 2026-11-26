@@ -1,4 +1,4 @@
-// rpbridge 日誌實作。
+// rpbridge logging implementation.
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "log.h"
 
@@ -58,7 +58,7 @@ void rp_logv(RpLogLevel level, const char *tag, const char *fmt, va_list ap)
 	}
 	if((size_t)n >= sizeof(line) - 1)
 		n = (int)sizeof(line) - 2;
-	/* 去掉訊息尾端多餘的換行，再補一個 */
+	/* strip extra trailing newlines from the message, then append one */
 	while(n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r'))
 		n--;
 	line[n++] = '\n';
@@ -93,7 +93,7 @@ static void chiaki_log_cb(ChiakiLogLevel level, const char *msg, void *user)
 		case CHIAKI_LOG_WARNING: l = RP_LOG_WARN; break;
 		case CHIAKI_LOG_INFO: l = RP_LOG_INFO; break;
 		case CHIAKI_LOG_DEBUG: l = RP_LOG_DEBUG; break;
-		default: l = RP_LOG_TRACE; break; /* VERBOSE（含封包 hexdump）只在 -vv 顯示 */
+		default: l = RP_LOG_TRACE; break; /* VERBOSE (including packet hexdumps) is shown only with -vv */
 	}
 	rp_log(l, "chiaki", "%s", msg);
 }

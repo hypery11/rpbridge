@@ -1,7 +1,7 @@
-// 共享記憶體影格環 writer。
-// 寫入順序（rpb_protocol.h）：n = latest_seq + 1；slot = n % slot_count；
-//   slot.seq = 0 → 寫入資料與欄位 → release barrier → slot.seq = n → header.latest_seq = n
-// 標頭是 packed struct，不能對成員取位址做 atomic，所以用固定位移（皆 8/4 bytes 對齊）。
+// Shared-memory frame ring writer.
+// Write order (rpb_protocol.h): n = latest_seq + 1; slot = n % slot_count;
+//   slot.seq = 0 -> write data and fields -> release barrier -> slot.seq = n -> header.latest_seq = n
+// The header is a packed struct, so member addresses cannot be taken for atomics; fixed offsets are used instead (all 8/4-byte aligned).
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "shm_ring.h"
 
@@ -29,7 +29,7 @@ _Static_assert(offsetof(rpb_slot_header_t, seq) == 0, "slot seq offset");
 #define OFF_LATEST_SEQ 32
 #define OFF_HEARTBEAT 40
 
-/* macOS 的 POSIX shm 名稱上限（PSHMNAMLEN） */
+/* macOS POSIX shm name length limit (PSHMNAMLEN) */
 #define SHM_NAME_MAX 31
 
 static inline uint64_t *u64_at(uint8_t *base, size_t off) { return (uint64_t *)(void *)(base + off); }
@@ -49,7 +49,7 @@ bool shm_ring_normalize_name(const char *in, char *out, size_t out_size)
 
 static uint32_t slot_stride_for(uint32_t max_w, uint32_t max_h)
 {
-	/* 與 opgta6/protocol.py shm_slot_stride() 相同：64 bytes 槽標頭 + 最大 BGR24 影像，對齊 4096 */
+	/* Same as shm_slot_stride() in the Python client's protocol.py: 64-byte slot header + max-size BGR24 image, aligned to 4096 */
 	uint64_t raw = (uint64_t)RPB_SHM_SLOT_HEADER_SIZE + (uint64_t)max_w * max_h * 3;
 	return (uint32_t)((raw + 4095) / 4096 * 4096);
 }
@@ -73,11 +73,11 @@ bool shm_ring_create(ShmRing *r, const char *name, uint32_t max_w, uint32_t max_
 	r->max_h = max_h;
 	r->size = (size_t)RPB_SHM_HEADER_SIZE + (size_t)slots * r->slot_stride;
 
-	/* 同名的影格環若還有活著的 writer（存活旗標、心跳 < 1 秒、行程存在），不要搶走它 */
+	/* If a frame ring with the same name still has a live writer (alive flag, heartbeat < 1 s, process exists), do not take it over */
 	int old = shm_open(r->name, O_RDONLY, 0);
 	if(old >= 0)
 	{
-		/* 名稱是整台電腦共用的：別的使用者建立的同名區塊不要讀、也不要接手 */
+		/* Names are shared machine-wide: do not read or take over a same-named region created by another user */
 		struct stat ost;
 		if(fstat(old, &ost) != 0 || ost.st_uid != getuid() || (size_t)ost.st_size < RPB_SHM_HEADER_SIZE)
 		{
@@ -103,7 +103,7 @@ bool shm_ring_create(ShmRing *r, const char *name, uint32_t max_w, uint32_t max_
 			}
 		}
 	}
-	/* macOS 的 shm 建立後不能改大小，先清掉殘留（Python writer 也這樣做） */
+	/* macOS shm cannot be resized after creation, so remove leftovers first (the Python writer does the same) */
 	shm_unlink(r->name);
 	int fd = shm_open(r->name, O_RDWR | O_CREAT | O_EXCL, 0600);
 	if(fd < 0)
@@ -143,7 +143,7 @@ bool shm_ring_create(ShmRing *r, const char *name, uint32_t max_w, uint32_t max_
 	hdr.writer_heartbeat_ns = mono_ns();
 	snprintf(hdr.source, sizeof(hdr.source), "%s", source ? source : "");
 	memcpy(r->base, &hdr, sizeof(hdr));
-	/* 所有槽 seq = 0 */
+	/* all slots: seq = 0 */
 	for(uint32_t i = 0; i < slots; i++)
 		memset(r->base + RPB_SHM_HEADER_SIZE + (size_t)i * r->slot_stride, 0, RPB_SHM_SLOT_HEADER_SIZE);
 	__atomic_thread_fence(__ATOMIC_RELEASE);
@@ -157,7 +157,7 @@ uint8_t *shm_ring_begin(ShmRing *r, size_t *capacity)
 {
 	uint64_t n = r->seq + 1;
 	uint8_t *slot = r->base + RPB_SHM_HEADER_SIZE + (size_t)(n % r->slot_count) * r->slot_stride;
-	/* 標記寫入中；release fence 確保 seq = 0 先於之後的資料寫入被看到 */
+	/* Mark write in progress; the release fence ensures seq = 0 is visible before the subsequent data writes */
 	__atomic_store_n(u64_at(slot, 0), 0, __ATOMIC_RELAXED);
 	__atomic_thread_fence(__ATOMIC_RELEASE);
 	r->cur_slot = slot;
@@ -187,11 +187,11 @@ void shm_ring_commit(ShmRing *r, uint32_t width, uint32_t height, uint32_t forma
 	sh.data_size = data_size;
 	sh.frame_index = frame_index;
 	sh.flags = flags;
-	/* seq 以外的欄位（seq 維持 0） */
+	/* fields other than seq (seq stays 0) */
 	memcpy(slot + 8, (const uint8_t *)&sh + 8, sizeof(sh) - 8);
 
 	uint64_t n = r->cur_n;
-	/* release：資料與欄位都寫完後才公開序號 */
+	/* release: publish the sequence number only after data and fields are all written */
 	__atomic_store_n(u64_at(slot, 0), n, __ATOMIC_RELEASE);
 	__atomic_store_n(u64_at(r->base, OFF_LATEST_SEQ), n, __ATOMIC_RELEASE);
 	__atomic_store_n(u64_at(r->base, OFF_HEARTBEAT), mono_ns(), __ATOMIC_RELEASE);

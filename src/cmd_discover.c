@@ -1,4 +1,4 @@
-// rpbridge discover：找 LAN 上的 PS5/PS4（只送 discovery SRCH 封包）。
+// rpbridge discover: find PS5/PS4 consoles on the LAN (sends discovery SRCH packets only).
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "commands.h"
 
@@ -73,7 +73,7 @@ static void probe_cb(ChiakiDiscoveryHost *h, void *user)
 	}
 	else if(!(ctx->hosts[idx].ps5 && !d.ps5))
 	{
-		/* 同一台主機可能在 PS4 埠與 PS5 埠各回一次；保留 PS5 協定那筆，其餘以最新回應為準 */
+		/* The same console may reply once on the PS4 port and once on the PS5 port; keep the PS5-protocol entry, otherwise the latest reply wins */
 		ctx->hosts[idx] = d;
 	}
 	pthread_mutex_unlock(&ctx->mu);
@@ -102,9 +102,9 @@ static int collect_targets(const char *host, Target *t, int max)
 		freeaddrinfo(ai);
 		return n;
 	}
-	/* 廣播：每張啟用中網卡的子網廣播位址（例如 192.0.2.255）。
-	 * 不直接用 255.255.255.255：預設路由若是 VPN（utun，沒有廣播）會得到 EADDRNOTAVAIL。
-	 * 找不到任何網卡時才退回 255.255.255.255。 */
+	/* Broadcast: the subnet broadcast address of every active network interface (e.g. 192.0.2.255).
+	 * 255.255.255.255 is not used directly: if the default route is a VPN (utun, no broadcast) it fails with EADDRNOTAVAIL.
+	 * Fall back to 255.255.255.255 only when no interface is found. */
 	struct ifaddrs *ifap = NULL;
 	if(getifaddrs(&ifap) == 0)
 	{
@@ -199,7 +199,7 @@ int discovery_probe(ChiakiLog *log, const char *host, double timeout_s, Discover
 						sends_fail++;
 				}
 			}
-			next_send = now + 500 * NS_PER_MS; /* UDP 會掉，每 0.5 秒重送 */
+			next_send = now + 500 * NS_PER_MS; /* UDP can drop packets; resend every 0.5 s */
 		}
 		if(stop_on_first)
 		{

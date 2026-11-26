@@ -1,16 +1,16 @@
-// 仲裁：決定每個輸出 tick 要送到 PS5 的手把狀態。規則逐字照 rpb_protocol.h 末段：
-//   human_active = 有手把 && (|lx|>8192 || |ly|>16384 || |rx|>8192 || |ry|>8192 || l2>30 || r2>30 || buttons!=0)，
-//                  並在最後一次活動後保持 500 ms
-//   ap_fresh = 最後指令的 AUTOPILOT 旗標為 1 && 指令年齡 <= 100 ms
-//   if (ESTOP)                          → 輸出 human（無手把則中立）
-//   else if (ap_fresh && !human_active) → 輸出指令（buttons &= 白名單；預設白名單 = 0）
-//   else                                → 輸出 human（無手把則中立）
-// 指令年齡以 bridge 收到封包的時間（同一個 CLOCK_UPTIME_RAW）計算。
-// 擴充（rpb_protocol.h 末段同步說明）：
-//   - 人類死區（human_deadzone）：只套在要輸出的人類搖桿上（徑向死區＋重新縮放），接管門檻仍看原始值。
-//     遊戲內死區設 0 是給自動駕駛的細微轉向用；DualSense 放著不動也有 1–6% 的漂移 → 主角自己走、鏡頭自己轉。
-//   - 油門疊加（merge_gas）：自動駕駛有效、人類「只」踩 R2（搖桿、L2、按鈕都沒動）→ 不算接管：
-//     輸出自動駕駛的指令，R2 取兩者較大、L2 放掉（像 openpilot／特斯拉：踩油門加速，方向盤仍由自動駕駛控制）。
+// Arbitration: decides the gamepad state sent to the PS5 on every output tick. The rules follow the end of rpb_protocol.h verbatim:
+//   human_active = gamepad present && (|lx|>8192 || |ly|>16384 || |rx|>8192 || |ry|>8192 || l2>30 || r2>30 || buttons!=0),
+//                  held for 500 ms after the last activity
+//   ap_fresh = last command has the AUTOPILOT flag set to 1 && command age <= 100 ms
+//   if (ESTOP)                          -> output human (neutral if no gamepad)
+//   else if (ap_fresh && !human_active) -> output command (buttons &= allowlist; default allowlist = 0)
+//   else                                -> output human (neutral if no gamepad)
+// Command age is measured from the time the bridge received the packet (same CLOCK_UPTIME_RAW clock).
+// Extensions (also documented at the end of rpb_protocol.h):
+//   - Human deadzone (human_deadzone): applied only to the human stick values being output (radial deadzone + rescaling); the override thresholds still use the raw values.
+//     The in-game deadzone is set to 0 for the autopilot's fine steering; an untouched DualSense still drifts 1-6% -> the character walks and the camera turns on their own.
+//   - Throttle merge (merge_gas): the autopilot command is valid and the human presses ONLY R2 (sticks, L2 and buttons untouched) -> not counted as an override:
+//     the autopilot command is output, R2 takes the larger of the two, L2 is released (like openpilot/Tesla: pressing the accelerator speeds up, the autopilot keeps steering).
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #pragma once
 
@@ -30,38 +30,38 @@ typedef enum {
 } ArbSource;
 
 typedef struct {
-	uint32_t allow_buttons;   /* 自動駕駛按鈕白名單（--allow-buttons，預設 0） */
-	uint32_t intercept_buttons; /* 實體手把上「不傳給主機」的按鈕（--intercept-buttons）：給 opbridge 當手勢用，
-	                               例如 Create（SHARE 0x2000）按兩下 = 開啟自動駕駛；也不算人類接管。遙測照樣回報 */
-	uint64_t watchdog_ns;     /* 預設 RPB_WATCHDOG_MS */
-	uint64_t hold_ns;         /* 人類接管保持時間，RPB_OVERRIDE_HOLD_MS */
-	int32_t human_deadzone;   /* 人類搖桿的徑向死區（0 = 不套；--human-deadzone） */
-	bool merge_gas;           /* 油門疊加（--no-merge-gas 關掉） */
+	uint32_t allow_buttons;   /* autopilot button allowlist (--allow-buttons, default 0) */
+	uint32_t intercept_buttons; /* buttons on the physical gamepad that are NOT forwarded to the console (--intercept-buttons): used by controller programs as gestures,
+	                               e.g. double-press Create (SHARE 0x2000) = engage autopilot; also not counted as a human override. Still reported in telemetry */
+	uint64_t watchdog_ns;     /* default RPB_WATCHDOG_MS */
+	uint64_t hold_ns;         /* human override hold time, RPB_OVERRIDE_HOLD_MS */
+	int32_t human_deadzone;   /* radial deadzone for the human sticks (0 = not applied; --human-deadzone) */
+	bool merge_gas;           /* throttle merge (--no-merge-gas turns it off) */
 } ArbConfig;
 
 typedef struct {
-	bool human_seen;          /* 曾經有過人類活動 */
+	bool human_seen;          /* there has been human activity at some point */
 	uint64_t human_last_active_ns;
 } ArbState;
 
 typedef struct {
 	uint64_t now_ns;
 	bool gamepad_present;
-	rpb_pad_t human;          /* 實體手把（無手把則全 0） */
-	bool have_cmd;            /* 是否收過任何有效指令 */
+	rpb_pad_t human;          /* physical gamepad (all 0 if no gamepad) */
+	bool have_cmd;            /* whether any valid command has been received */
 	uint16_t cmd_flags;
-	rpb_pad_t cmd_pad;        /* 最後指令的手把值（buttons 未遮罩） */
-	uint64_t cmd_recv_ns;     /* 最後指令的接收時間 */
+	rpb_pad_t cmd_pad;        /* pad values of the last command (buttons not masked) */
+	uint64_t cmd_recv_ns;     /* receive time of the last command */
 } ArbInput;
 
 typedef struct {
-	rpb_pad_t pad;            /* 要輸出的狀態 */
+	rpb_pad_t pad;            /* state to output */
 	ArbSource source;
-	bool human_active;        /* 含 500 ms 保持 → TEL_OVERRIDE */
+	bool human_active;        /* includes the 500 ms hold -> TEL_OVERRIDE */
 	bool ap_fresh;
-	bool watchdog;            /* 最後指令要求 AUTOPILOT 但已逾時 → TEL_WATCHDOG */
-	bool estop;               /* 最後指令帶 ESTOP → TEL_ESTOP */
-	bool gas_override;        /* 人類的油門疊加在自動駕駛上 → TEL_GAS_OVERRIDE */
+	bool watchdog;            /* last command requested AUTOPILOT but has timed out -> TEL_WATCHDOG */
+	bool estop;               /* last command carries ESTOP -> TEL_ESTOP */
+	bool gas_override;        /* human throttle merged onto the autopilot -> TEL_GAS_OVERRIDE */
 } ArbOutput;
 
 void arbiter_init(ArbState *st);

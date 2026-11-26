@@ -1,4 +1,4 @@
-// 控制迴圈實作。
+// Control loop implementation.
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "control.h"
 
@@ -21,7 +21,7 @@ void video_stats_init(VideoStats *v)
 	atomic_init(&v->fps_x100, 0);
 }
 
-/* 簡單的 token bucket，避免異常輸入把日誌灌爆。 */
+/* Simple token bucket so that abnormal input cannot flood the log. */
 typedef struct {
 	double tokens;
 	uint64_t last_ns;
@@ -153,7 +153,7 @@ static void send_telemetry(Control *c, LoopState *ls, const ArbOutput *out, cons
 		t.video_width = (uint16_t)(wh >> 16);
 		t.video_height = (uint16_t)(wh & 0xffff);
 		uint32_t fps = atomic_load(&c->cfg.video->fps_x100);
-		/* 超過 2 秒沒有新影格就回報 0 fps，避免顯示過期的數字 */
+		/* report 0 fps if there has been no new frame for more than 2 s, to avoid showing a stale number */
 		if(t.last_frame_t_ns == 0 || (now > t.last_frame_t_ns && now - t.last_frame_t_ns > 2 * NS_PER_S))
 			fps = 0;
 		t.decode_fps_x100 = (uint16_t)(fps > 0xffff ? 0xffff : fps);
@@ -180,7 +180,7 @@ static void *control_thread(void *arg)
 	const uint64_t tick_ns = (uint64_t)c->cfg.tick_us * 1000;
 	const uint64_t telem_ns = (uint64_t)c->cfg.telem_period_us * 1000;
 	const uint64_t min_apply_ns = (uint64_t)(1e9 / c->cfg.max_update_hz);
-	const uint64_t hb_ns = 50 * NS_PER_MS; /* 心跳 20 Hz（協定要求 ≥ 10 Hz） */
+	const uint64_t hb_ns = 50 * NS_PER_MS; /* heartbeat 20 Hz (the protocol requires >= 10 Hz) */
 	const uint64_t stats_ns = (c->cfg.log_commands ? 1 : 5) * NS_PER_S;
 
 	LoopState ls;
@@ -195,7 +195,7 @@ static void *control_thread(void *arg)
 	GamepadState gp;
 	memset(&gp, 0, sizeof(gp));
 
-	/* 一開始就明確輸出中立狀態 */
+	/* explicitly output the neutral state right at the start */
 	uint64_t now = mono_ns();
 	rpb_pad_t neutral;
 	memset(&neutral, 0, sizeof(neutral));
@@ -216,7 +216,7 @@ static void *control_thread(void *arg)
 
 	while(!atomic_load(&c->stop))
 	{
-		/* 等到下一個 tick、遙測時間或待送輸出可以送的時間 */
+		/* wait until the next tick, the next telemetry time, or the time a pending output may be sent */
 		uint64_t deadline = next_tick;
 		if(next_telem < deadline)
 			deadline = next_telem;
@@ -237,7 +237,7 @@ static void *control_thread(void *arg)
 			max_gap_ns = now - last_iter_ns;
 		last_iter_ns = now;
 
-		/* 1) 收指令 */
+		/* 1) receive commands */
 		rpb_cmd_t cmd;
 		if(cmd_receiver_drain(&c->rx, &cmd))
 		{
@@ -273,11 +273,11 @@ static void *control_thread(void *arg)
 			}
 		}
 
-		/* 2) 人類輸入 */
+		/* 2) human input */
 		if(c->cfg.use_gamepad)
 			gamepad_snapshot(&gp);
 
-		/* 3) 仲裁 */
+		/* 3) arbitration */
 		ArbInput in;
 		memset(&in, 0, sizeof(in));
 		in.now_ns = now;
@@ -288,13 +288,13 @@ static void *control_thread(void *arg)
 		in.cmd_pad = cmd_pad(&ls.cmd);
 		in.cmd_recv_ns = ls.cmd_recv_ns;
 		arbiter_step(&arb, &c->cfg.arb, &in, &out);
-		/* 3b) 保持喚醒：長時間完全中立 → 很小的左搖桿擺動（不按按鈕），避免 PS5 進入休眠 */
+		/* 3b) keep awake: fully neutral for a long time -> a very small left-stick wiggle (no button presses), to keep the PS5 from going to sleep */
 		bool ka_started = false;
 		if(keepalive_step(&ka, &c->cfg.keepalive, now, &out.pad, &ka_started) && ka_started)
 			LOGI("keepalive", "No input for %.0f s -> nudging the left stick to keep the PS5 awake (#%llu)",
 					(double)c->cfg.keepalive.idle_ns / 1e9, (unsigned long long)ka.count);
 
-		/* 4) 輸出：只在改變時送，且合併到 ≤ max_update_hz */
+		/* 4) output: send only on change, coalesced to <= max_update_hz */
 		if(!pad_equal(&out.pad, &ls.sent_pad))
 		{
 			if(now - ls.last_apply_ns >= min_apply_ns)
@@ -304,11 +304,11 @@ static void *control_thread(void *arg)
 		}
 		else
 		{
-			ls.sent_src = out.source; /* 數值相同，只更新來源標記 */
+			ls.sent_src = out.source; /* values identical, only update the source tag */
 			ls.pending = false;
 		}
 
-		/* 5) 狀態變化日誌 */
+		/* 5) state-change log */
 		if(out.source != prev_src || out.human_active != prev_override || out.watchdog != prev_watchdog
 			|| out.estop != prev_estop || gp.present != prev_gamepad)
 		{
@@ -343,7 +343,7 @@ static void *control_thread(void *arg)
 			prev_gamepad = gp.present;
 		}
 
-		/* 6) 遙測 ~100 Hz */
+		/* 6) telemetry ~100 Hz */
 		if(now >= next_telem)
 		{
 			send_telemetry(c, &ls, &out, &gp, now);
@@ -352,7 +352,7 @@ static void *control_thread(void *arg)
 				next_telem = now + telem_ns;
 		}
 
-		/* 7) 共享記憶體心跳 */
+		/* 7) shared-memory heartbeat */
 		if(c->cfg.ring && now >= next_hb)
 		{
 			shm_ring_heartbeat(c->cfg.ring);
@@ -366,7 +366,7 @@ static void *control_thread(void *arg)
 				next_tick = now + tick_ns;
 		}
 
-		/* 8) 週期統計 */
+		/* 8) periodic stats */
 		if(now >= next_stats)
 		{
 			double dt = (double)(now - stats_t0) / 1e9;
@@ -397,7 +397,7 @@ static void *control_thread(void *arg)
 		}
 	}
 
-	/* 結束：明確送出中立狀態，並送最後一筆遙測 */
+	/* shutdown: explicitly send the neutral state, then send one last telemetry packet */
 	now = mono_ns();
 	do_apply(c, &ls, &neutral, ARB_SRC_NEUTRAL, now);
 	memset(&out, 0, sizeof(out));

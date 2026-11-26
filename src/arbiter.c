@@ -1,4 +1,4 @@
-// 仲裁實作（純邏輯，無 I/O）。
+// Arbitration implementation (pure logic, no I/O).
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "arbiter.h"
 
@@ -14,7 +14,7 @@ void arbiter_init(ArbState *st)
 
 bool arbiter_pad_active(const rpb_pad_t *p)
 {
-	/* 用 int32 取絕對值，避免 -32768 溢位 */
+	/* take the absolute value as int32 to avoid overflow on -32768 */
 	return iabs32(p->lx) > ARB_STICK_X_THRESHOLD
 		|| iabs32(p->ly) > ARB_STICK_Y_THRESHOLD
 		|| iabs32(p->rx) > ARB_STICK_X_THRESHOLD
@@ -34,7 +34,7 @@ static void stick_deadzone(int16_t *x, int16_t *y, int32_t dz)
 		*y = 0;
 		return;
 	}
-	/* 死區外重新縮放：死區邊緣 = 0，滿行程仍是滿行程（方向不變） */
+	/* rescale outside the deadzone: deadzone edge = 0, full travel is still full travel (direction unchanged) */
 	double k = ((m - dz) / (32767.0 - dz)) * 32767.0 / m;
 	double nx = fx * k, ny = fy * k;
 	*x = (int16_t)(nx > 32767.0 ? 32767 : nx < -32768.0 ? -32768 : lround(nx));
@@ -45,7 +45,7 @@ void arbiter_deadzone(rpb_pad_t *p, int32_t dz)
 {
 	if(dz <= 0)
 		return;
-	/* rpb_pad_t 是 packed：不直接取成員位址（可能沒對齊） */
+	/* rpb_pad_t is packed: do not take member addresses directly (may be unaligned) */
 	int16_t x = p->lx, y = p->ly;
 	stick_deadzone(&x, &y, dz);
 	p->lx = x;
@@ -57,7 +57,7 @@ void arbiter_deadzone(rpb_pad_t *p, int32_t dz)
 	p->ry = y;
 }
 
-/* 只踩了油門：R2 超過門檻，其他（搖桿、L2、按鈕）都在門檻內 */
+/* throttle only: R2 above threshold, everything else (sticks, L2, buttons) within thresholds */
 static bool gas_only(const rpb_pad_t *p)
 {
 	rpb_pad_t q = *p;
@@ -85,14 +85,14 @@ void arbiter_step(ArbState *st, const ArbConfig *cfg, const ArbInput *in, ArbOut
 {
 	memset(out, 0, sizeof(*out));
 
-	/* 攔截的按鈕（手勢用）不傳給主機、不算人類活動 */
+	/* intercepted buttons (used for gestures) are not forwarded to the console and do not count as human activity */
 	rpb_pad_t human = in->human;
 	human.buttons &= ~cfg->intercept_buttons;
 
-	/* 油門疊加：人類只踩油門 → 不算接管（自動駕駛有效時疊加在它的指令上） */
+	/* throttle merge: human pressing only the throttle -> not an override (merged onto the autopilot command when the autopilot is valid) */
 	bool gas = cfg->merge_gas && in->gamepad_present && gas_only(&human);
 
-	/* human_active：有手把且超過門檻，並在最後一次活動後保持 hold_ns */
+	/* human_active: gamepad present and above threshold, held for hold_ns after the last activity */
 	bool active_now = in->gamepad_present && arbiter_pad_active(&human) && !gas;
 	if(active_now)
 	{
@@ -122,7 +122,7 @@ void arbiter_step(ArbState *st, const ArbConfig *cfg, const ArbInput *in, ArbOut
 		{
 			if(human.r2 > out->pad.r2)
 				out->pad.r2 = human.r2;
-			out->pad.l2 = 0; /* 人要加速：放掉自動駕駛的煞車（也避免 R2+L2 同時踩） */
+			out->pad.l2 = 0; /* human wants to accelerate: release the autopilot's brake (also avoids pressing R2+L2 at the same time) */
 			out->gas_override = true;
 		}
 	}

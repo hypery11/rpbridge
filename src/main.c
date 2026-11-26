@@ -1,6 +1,6 @@
-// rpbridge：無頭 PS5 Remote Play 用戶端（libchiaki），為本機程式（例如 openpilot-gta6 的駕駛堆疊）提供
-// 影像（共享記憶體 NV12）與手把輸出（UDP 指令 → 仲裁 → PS5）。協定見 include/rpb_protocol.h。
-// 授權：AGPL-3.0（因連結 chiaki-ng 的 libchiaki，LicenseRef-AGPL-3.0-only-OpenSSL）。
+// rpbridge: headless PS5 Remote Play client (libchiaki) that provides local programs (e.g. the openpilot-gta6 driving stack) with
+// video (shared-memory NV12) and gamepad output (UDP commands -> arbitration -> PS5). See include/rpb_protocol.h for the protocol.
+// License: AGPL-3.0 (because it links chiaki-ng's libchiaki, LicenseRef-AGPL-3.0-only-OpenSSL).
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "commands.h"
 #include "log.h"
@@ -17,7 +17,7 @@ static void on_signal(int sig)
 	(void)sig;
 	if(g_stop_requested)
 	{
-		/* 第二次 Ctrl-C：主迴圈可能卡住，直接結束（輸出中立已在第一次處理中） */
+		/* second Ctrl-C: the main loop may be stuck, exit immediately (the first one already started sending neutral output) */
 		static const char msg[] = "\nSecond interrupt received, exiting now\n";
 		ssize_t r = write(2, msg, sizeof(msg) - 1);
 		(void)r;

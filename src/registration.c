@@ -1,4 +1,4 @@
-// PS5 註冊資料讀寫（json-c）。
+// PS5 registration data load/save (json-c).
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "registration.h"
 
@@ -83,7 +83,7 @@ bool registration_load(const char *path_in, Registration *out)
 	struct stat st;
 	if(stat(path, &st) != 0)
 	{
-		LOGE("reg", "Registration file %s not found (run rpbridge register first, or import one with bridge/tools/import_chiaki_registration.py)", path);
+		LOGE("reg", "Registration file %s not found (run rpbridge register first, or import one with tools/import_chiaki_registration.py)", path);
 		return false;
 	}
 	if(st.st_mode & 077)
@@ -131,7 +131,7 @@ bool registration_load(const char *path_in, Registration *out)
 	if(rk_hex && hex_decode(rk_hex, out->regist_key, sizeof(out->regist_key)))
 		;
 	else if(rk_ascii && strlen(rk_ascii) > 0 && strlen(rk_ascii) <= sizeof(out->regist_key))
-		memcpy(out->regist_key, rk_ascii, strlen(rk_ascii)); /* 其餘補 0 */
+		memcpy(out->regist_key, rk_ascii, strlen(rk_ascii)); /* rest zero-padded */
 	else
 	{
 		LOGE("reg", "Registration file is missing regist_key_hex (32 hex characters)");

@@ -12,8 +12,8 @@ not the defaults), then uses rpbridge_client.shm.FrameRingReader and rpbridge_cl
   * SIGINT exits cleanly: neutral output, shared memory removed
 
 Run (from the project root):
-    python3 tests/test_selftest_interop.py
-    python3 tests/test_selftest_interop.py --rpbridge build/rpbridge -v
+    .venv/bin/python tests/test_selftest_interop.py
+    .venv/bin/python tests/test_selftest_interop.py --rpbridge build/rpbridge -v
 Or with pytest: python3 -m pytest tests/test_selftest_interop.py
 """
 
@@ -34,7 +34,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 try:
     import rpbridge_client  # noqa: F401
-except ImportError:  # 沒有以 editable 安裝時退回專案根目錄
+except ImportError:  # fall back to the project root when not installed in editable mode
     sys.path.insert(0, str(ROOT / "python"))
 
 from rpbridge_client import protocol as P  # noqa: E402
@@ -42,7 +42,7 @@ from rpbridge_client.shm import FrameRingReader  # noqa: E402
 from rpbridge_client.udp import CommandSender, TelemetryReceiver  # noqa: E402
 
 SHM_NAME = "rpb_bridge_test"
-# 共用的 CI 虛擬機（GitHub Actions 設 CI=true）比真的 Mac 慢很多：時間相關的門檻放寬，功能檢查照樣嚴格
+# Shared CI VMs (GitHub Actions sets CI=true) are much slower than a real Mac: timing thresholds are relaxed, functional checks stay strict
 SLOW = os.environ.get("CI") == "true" or "--slow" in sys.argv
 MIN_FPS = 25.0 if SLOW else 50.0
 CMD_PORT = 47101
@@ -53,7 +53,7 @@ NEUTRAL = P.Pad()
 
 
 class Results:
-    """收集每一項檢查的結果與數字。"""
+    """Collects the result and numbers of every check."""
 
     def __init__(self, verbose: bool) -> None:
         self.verbose = verbose
@@ -74,7 +74,7 @@ class Results:
 
 
 class Bridge:
-    """以子行程跑 rpbridge selftest；日誌寫到暫存檔。"""
+    """Runs rpbridge selftest as a subprocess; the log is written to a temp file."""
 
     def __init__(self, exe: Path, extra: list[str], log_dir: Path, tag: str) -> None:
         self.exe = exe
@@ -115,7 +115,7 @@ class Bridge:
 
 
 def wait_telem(rx: TelemetryReceiver, pred, timeout: float, poll: float = 0.0005):
-    """等到某一筆遙測滿足 pred（回傳該筆）；逾時回傳 None。"""
+    """Waits until a telemetry record satisfies pred (returns that record); returns None on timeout."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         t, _ = rx.latest()
@@ -126,7 +126,7 @@ def wait_telem(rx: TelemetryReceiver, pred, timeout: float, poll: float = 0.0005
 
 
 def stream(tx: CommandSender, pad: P.Pad, flags: int, seconds: float, hz: float = 50.0) -> int:
-    """以固定頻率送指令，回傳最後一包的送出時間（monotonic_ns）。"""
+    """Sends commands at a fixed rate; returns the send time of the last packet (monotonic_ns)."""
     period = 1.0 / hz
     t_end = time.monotonic() + seconds
     last = 0
@@ -164,7 +164,7 @@ def wait_for_shm_gone(name: str, timeout: float = 2.0) -> bool:
     return False
 
 
-# ---------------------------------------------------------------- 各項檢查（pytest 只收 test_selftest_interop）
+# ---------------------------------------------------------------- Checks (pytest only collects test_selftest_interop)
 
 def check_frames(res: Results, rx: TelemetryReceiver) -> None:
     print("Frame ring (shared memory)", flush=True)
@@ -232,7 +232,7 @@ def check_telemetry_basics(res: Results, rx: TelemetryReceiver) -> None:
 def check_autopilot(res: Results, rx: TelemetryReceiver, tx: CommandSender) -> None:
     print("AUTOPILOT commands -> telemetry.output", flush=True)
     pad = P.Pad(lx=12000, ly=-3000, rx=500, ry=-500, l2=17, r2=200)
-    # 量「送出新值 → 遙測看到」的延遲
+    # measure the "send new value -> seen in telemetry" latency
     t_send = time.monotonic_ns()
     tx.send(pad, P.CMD_AUTOPILOT)
     t = wait_telem(rx, lambda t: t.output == pad, 0.5)
@@ -247,7 +247,7 @@ def check_autopilot(res: Results, rx: TelemetryReceiver, tx: CommandSender) -> N
                   flags_str(t.flags))
         res.check("last_cmd_seq/age", t.last_cmd_seq in (tx.seq, tx.seq - 1) and t.last_cmd_age_us < (150000 if SLOW else 50000),
                   f"seq={t.last_cmd_seq} (sent {tx.seq}) age={t.last_cmd_age_us / 1000:.1f} ms")
-    # 極值
+    # extreme values
     pad2 = P.Pad(lx=-32768, ly=32767, rx=-32767, ry=32767, l2=255, r2=0)
     stream(tx, pad2, P.CMD_AUTOPILOT, 0.2)
     t, _ = rx.latest()
@@ -269,13 +269,13 @@ def check_coalescing(res: Results, rx: TelemetryReceiver, tx: CommandSender, bri
         d = nxt - time.monotonic()
         if d > 0:
             time.sleep(d)
-    # 最後一個值最晚在下一次合併輸出（≤ 1/120 s）加一筆遙測（10 ms）後出現；慢機器上等久一點
+    # The last value appears at the latest after the next coalesced output (<= 1/120 s) plus one telemetry record (10 ms); wait longer on slow machines
     t = wait_telem(rx, lambda t, last=last: t.output == last, 1.0 if SLOW else 0.3)
     if t is None:
         t, _ = rx.latest()
     res.check("The last value is always sent (coalescing never drops it)", t is not None and t.output == last,
               f"last sent lx={last.lx} r2={last.r2} -> output {pad_str(t.output) if t else '-'}")
-    time.sleep(1.2)  # 等下一行 1 秒統計
+    time.sleep(1.2)  # wait for the next 1 s statistics line
     log = bridge.log_text()[mark:]
     applies = [int(m) for m in re.findall(r"invalid\), (\d+) outputs,", log)]
     rates = [float(m) for m in re.findall(r"\d+ commands \(([\d.]+)/s", log)]
@@ -307,7 +307,7 @@ def check_watchdog(res: Results, rx: TelemetryReceiver, tx: CommandSender, round
     for i in range(rounds):
         pad = P.Pad(lx=10000 + i, r2=150)
         t_last = stream(tx, pad, P.CMD_AUTOPILOT, 0.3)
-        # 逐筆追蹤遙測（每 0.5 ms 看一次最新的，遙測每 10 ms 一筆）
+        # follow telemetry record by record (check the latest every 0.5 ms; telemetry comes every 10 ms)
         prev_ok = None
         found = None
         deadline = time.monotonic() + 1.0
@@ -345,7 +345,7 @@ def check_watchdog(res: Results, rx: TelemetryReceiver, tx: CommandSender, round
         t, _ = rx.latest()
         res.check("Neutral output after watchdog", t is not None and t.output == NEUTRAL and not (t.flags & P.TEL_AP_OUTPUT),
                   f"{pad_str(t.output)} {flags_str(t.flags)}" if t else "-")
-    # 恢復送指令 → 解除 watchdog
+    # resume sending commands -> watchdog clears
     pad = P.Pad(lx=-7000)
     stream(tx, pad, P.CMD_AUTOPILOT, 0.2)
     t, _ = rx.latest()
@@ -360,7 +360,7 @@ def check_estop(res: Results, rx: TelemetryReceiver, tx: CommandSender) -> None:
     t, _ = rx.latest()
     ok = t is not None and t.output == NEUTRAL and (t.flags & P.TEL_ESTOP) and not (t.flags & P.TEL_AP_OUTPUT)
     res.check("ESTOP forces neutral (AUTOPILOT|ESTOP)", bool(ok), f"{pad_str(t.output)} {flags_str(t.flags)}" if t else "-")
-    time.sleep(0.3)  # 停止送 ESTOP：最後一包仍是 ESTOP → 維持中立
+    time.sleep(0.3)  # stop sending ESTOP: the last packet is still ESTOP -> stays neutral
     t, _ = rx.latest()
     res.check("Stays neutral while ESTOP is the last command", t is not None and t.output == NEUTRAL and bool(t.flags & P.TEL_ESTOP),
               f"{pad_str(t.output)} {flags_str(t.flags)}" if t else "-")
@@ -433,7 +433,7 @@ def run_all(exe: Path, verbose: bool) -> int:
             if verbose:
                 print(b.log_text())
 
-        # 第二個實例：--allow-buttons 只放行 CROSS
+        # second instance: --allow-buttons passes only CROSS
         time.sleep(0.2)
         tx2 = CommandSender(port=CMD_PORT)
         with Bridge(exe, ["--no-gamepad", "--allow-buttons", hex(P.BTN_CROSS)], log_dir, "allow") as b2:
@@ -442,7 +442,7 @@ def run_all(exe: Path, verbose: bool) -> int:
             b2.stop()
         tx2.close()
 
-        # 第三個實例：啟用實體手把路徑（SDL）
+        # third instance: physical controller path enabled (SDL)
         print("Physical gamepad path (SDL GameController)", flush=True)
         time.sleep(0.2)
         with Bridge(exe, ["--seconds", "2"], log_dir, "gamepad") as b3:
@@ -478,7 +478,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def test_selftest_interop() -> None:
-    """pytest 入口。"""
+    """pytest entry point."""
     assert main([]) == 0
 
 

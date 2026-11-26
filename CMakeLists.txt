@@ -1,7 +1,7 @@
-# rpbridge：以 libchiaki（chiaki-ng）為基礎的無頭 PS5 Remote Play 用戶端。
-# 授權：chiaki-ng 為 AGPL-3.0（LicenseRef-AGPL-3.0-only-OpenSSL），rpbridge 連結它，因此同樣以 AGPL-3.0 釋出。
+# rpbridge: headless PS5 Remote Play client based on libchiaki (chiaki-ng).
+# License: chiaki-ng is AGPL-3.0 (LicenseRef-AGPL-3.0-only-OpenSSL); rpbridge links against it and is therefore also released under AGPL-3.0.
 #
-# 一般用 scripts/build.sh 建置；手動建置：
+# Normally built with scripts/build.sh; manual build:
 #   cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
 #         -DPYTHON_EXECUTABLE=third_party/.nanopb-venv/bin/python
 #   cmake --build build --target rpbridge
@@ -23,9 +23,9 @@ if(NOT EXISTS "${RPB_CHIAKI_DIR}/lib/include/chiaki/session.h")
 	message(FATAL_ERROR "chiaki-ng source not found: ${RPB_CHIAKI_DIR} (run scripts/build.sh first)")
 endif()
 
-# ---------------- libchiaki 最小設定：只建函式庫 ----------------
-# 用 CACHE（不加 FORCE）設定預設值，命令列的 -D 仍可覆寫。
-# chiaki-ng 的 CMakeLists 宣告 cmake_minimum_required(3.10)，option() 會忽略一般變數（CMP0077 OLD），所以必須寫進快取。
+# ---------------- Minimal libchiaki configuration: build the library only ----------------
+# Defaults are set with CACHE (without FORCE), so -D on the command line can still override them.
+# chiaki-ng's CMakeLists declares cmake_minimum_required(3.10), so option() ignores normal variables (CMP0077 OLD); they must be written to the cache.
 set(CHIAKI_ENABLE_TESTS OFF CACHE BOOL "chiaki tests")
 set(CHIAKI_ENABLE_CLI OFF CACHE BOOL "chiaki-cli")
 set(CHIAKI_ENABLE_GUI OFF CACHE BOOL "chiaki Qt GUI")
@@ -43,8 +43,8 @@ set(CHIAKI_USE_SYSTEM_JERASURE OFF CACHE STRING "Use the jerasure submodule")
 set(CHIAKI_USE_SYSTEM_NANOPB OFF CACHE STRING "Use the nanopb submodule")
 set(CHIAKI_USE_SYSTEM_CURL OFF CACHE STRING "Use the curl submodule (needs WebSocket)")
 
-# 子模組 curl 只給 PSN（網際網路）連線用；LAN 模式用不到。關掉自動偵測的選用相依，
-# 讓靜態 libcurl 不會因為機器上剛好裝了 nghttp2/libssh2/libpsl/libidn2 而多出一堆連結相依。
+# The curl submodule is only used for PSN (internet) connections; LAN mode does not need it. Disable auto-detected optional dependencies
+# so the static libcurl does not pick up a pile of extra link dependencies just because nghttp2/libssh2/libpsl/libidn2 happen to be installed.
 set(CURL_USE_LIBSSH2 OFF CACHE BOOL "")
 set(CURL_USE_LIBSSH OFF CACHE BOOL "")
 set(CURL_USE_LIBPSL OFF CACHE BOOL "")
@@ -60,10 +60,10 @@ set(ENABLE_ARES OFF CACHE BOOL "")
 
 add_subdirectory("${RPB_CHIAKI_DIR}" "${CMAKE_BINARY_DIR}/chiaki-ng" EXCLUDE_FROM_ALL)
 
-# ---------------- rpbridge 本體 ----------------
-# chiaki-ng v1.10.1 把快取裡的部署目標強制設成 13.0，但 Homebrew 的 dylib 是針對本機 macOS 建的，
-# 連結時會一直警告。rpbridge 本來就在要執行的那台 Mac 上建置，所以本目錄改用本機的 macOS 主版本。
-# （chiaki-ng 用 CACHE FORCE 改寫 CMAKE_OSX_DEPLOYMENT_TARGET，所以另用 RPB_MACOS_DEPLOYMENT_TARGET 讓使用者覆寫。）
+# ---------------- rpbridge itself ----------------
+# chiaki-ng v1.10.1 forces the cached deployment target to 13.0, but Homebrew dylibs are built for the local macOS,
+# which causes constant warnings at link time. rpbridge is built on the Mac it runs on anyway, so this directory uses the local macOS major version instead.
+# (chiaki-ng overwrites CMAKE_OSX_DEPLOYMENT_TARGET with CACHE FORCE, so RPB_MACOS_DEPLOYMENT_TARGET is provided separately for user overrides.)
 if(NOT RPB_MACOS_DEPLOYMENT_TARGET)
 	execute_process(COMMAND sw_vers -productVersion OUTPUT_VARIABLE _rpb_macos OUTPUT_STRIP_TRAILING_WHITESPACE)
 	string(REGEX MATCH "^[0-9]+" _rpb_macos_major "${_rpb_macos}")
@@ -110,7 +110,7 @@ target_include_directories(rpbridge PRIVATE
 	"${CMAKE_CURRENT_SOURCE_DIR}/include"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src")
 
-# chiaki-ng 的版本號只定義在它自己的目錄範圍，這裡從它的 CMakeLists.txt 讀出來
+# chiaki-ng's version number is only defined in its own directory scope, so read it from its CMakeLists.txt here
 file(STRINGS "${RPB_CHIAKI_DIR}/CMakeLists.txt" _rpb_chiaki_ver REGEX "^set\\(CHIAKI_VERSION_(MAJOR|MINOR|PATCH) [0-9]+\\)")
 string(REGEX REPLACE ".*MAJOR ([0-9]+).*MINOR ([0-9]+).*PATCH ([0-9]+).*" "\\1.\\2.\\3" RPB_CHIAKI_VERSION "${_rpb_chiaki_ver}")
 message(STATUS "rpbridge: libchiaki ${RPB_CHIAKI_VERSION} (${RPB_CHIAKI_DIR})")
@@ -130,7 +130,7 @@ target_link_libraries(rpbridge PRIVATE
 	"-framework CoreFoundation"
 	"-framework CoreVideo")
 
-# ---------------- 單元測試（仲裁規則邊界、註冊檔讀寫）----------------
+# ---------------- Unit tests (arbitration rule boundaries, registration file load/save) ----------------
 add_executable(rpbridge_unit_tests EXCLUDE_FROM_ALL
 	tests/unit_tests.c
 	src/arbiter.c

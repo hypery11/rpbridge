@@ -1,4 +1,4 @@
-// rpbridge 共用小工具。
+// rpbridge shared utilities.
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "util.h"
 

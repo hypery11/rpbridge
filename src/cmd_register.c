@@ -1,4 +1,4 @@
-// rpbridge register：用 libchiaki 的 regist API 向 PS5 註冊，把連線所需資料存成 JSON（0600）。
+// rpbridge register: register with the PS5 via the libchiaki regist API and save the data needed to connect as JSON (0600).
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "commands.h"
 
@@ -24,13 +24,13 @@ static void print_psn_help(FILE *f)
 	fprintf(f,
 		"\nHow to get your PSN account ID (--psn-account-id; base64 of the 8-byte account ID, for example \"AbCdEfGhIjk=\"):\n"
 		"  Option A: the script scripts/psn-account-id.py that ships with chiaki-ng (the official Remote Play client's OAuth flow)\n"
-		"    uv run --no-project --with requests python third_party/chiaki-ng/scripts/psn-account-id.py\n"
+		"    .venv/bin/pip install requests && .venv/bin/python third_party/chiaki-ng/scripts/psn-account-id.py\n"
 		"    1) Open the URL the script prints in a browser and sign in to PSN\n"
 		"    2) After sign-in the page only shows \"redirect\": paste the full URL from the address bar into the script (the code expires within minutes, so be quick)\n"
 		"    3) The string below the script's last line \"This is your AccountID\" is the base64 value to use\n"
 		"  Option B: the registration window of the chiaki-ng app: \"PSN Login\" (built-in browser sign-in) or \"Public Lookup\" (looks up your online ID\n"
 		"    on the third-party service psn.flipscreen.games). If you already registered with chiaki-ng, import that registration:\n"
-		"    uv run python bridge/tools/import_chiaki_registration.py\n"
+		"    python3 tools/import_chiaki_registration.py\n"
 		"  Option C: if you know the decimal account ID (user_id), pass the number to --psn-account-id;\n"
 		"    rpbridge converts it to base64 (8 bytes little-endian, same as the script).\n"
 		"PIN (--pin): the 8-digit number on the PS5 under Settings -> System -> Remote Play -> Link Device (valid for a few minutes).\n"
@@ -49,7 +49,7 @@ static void usage(void)
 	print_psn_help(stderr);
 }
 
-/* base64（8 bytes）或十進位數字 → 8 bytes */
+/* base64 (8 bytes) or decimal number -> 8 bytes */
 static bool parse_account_id(const char *s, uint8_t out[CHIAKI_PSN_ACCOUNT_ID_SIZE], char *b64_out, size_t b64_size)
 {
 	bool all_digits = *s != '\0';
@@ -154,7 +154,7 @@ int cmd_register(int argc, char **argv)
 	ChiakiLog log;
 	rp_chiaki_log_init(&log);
 
-	/* 先用 discovery 確認主機（只送 SRCH） */
+	/* First confirm the console via discovery (sends SRCH only) */
 	Registration reg;
 	memset(&reg, 0, sizeof(reg));
 	DiscoveredHost dh[4];

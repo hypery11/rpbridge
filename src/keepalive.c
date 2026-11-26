@@ -1,4 +1,4 @@
-// 保持喚醒，說明見 keepalive.h。
+// Keep-awake; see keepalive.h for details.
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "keepalive.h"
 
@@ -21,7 +21,7 @@ bool keepalive_step(KeepaliveState *s, const KeepaliveConfig *cfg, uint64_t now,
 		*started = false;
 	if(!pad_is_neutral(pad))
 	{
-		/* 真實輸入：重設計時、取消擺動 */
+		/* real input: reset the timer, cancel the wiggle */
 		s->last_activity_ns = now;
 		s->pulse_t0 = 0;
 		return false;
@@ -44,7 +44,7 @@ bool keepalive_step(KeepaliveState *s, const KeepaliveConfig *cfg, uint64_t now,
 		pad->lx = (int16_t)-cfg->amp;
 	else
 	{
-		/* 擺完：回到中立，重新計時 */
+		/* wiggle done: back to neutral, restart the timer */
 		s->pulse_t0 = 0;
 		s->last_activity_ns = now;
 		return false;

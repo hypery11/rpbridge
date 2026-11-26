@@ -1,6 +1,6 @@
-// rpbridge selftest：不需要 PS5。以 60 fps 寫入合成的 1280x720 NV12 影格（移動圖樣＋影格計數），
-// 並執行與 run 完全相同的 UDP／遙測／仲裁／手把程式碼；「送到 PS5」的動作改成寫日誌。
-// Python 端用它做端對端測試（bridge/tests/test_selftest_interop.py）。
+// rpbridge selftest: no PS5 needed. Writes synthetic 1280x720 NV12 frames at 60 fps (moving pattern + frame counter)
+// and runs exactly the same UDP / telemetry / arbitration / controller code as run; "send to PS5" actions are logged instead.
+// The Python side uses it for end-to-end tests (tests/test_selftest_interop.py).
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "commands.h"
 
@@ -18,9 +18,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* ---------------- 合成影格 ---------------- */
+/* ---------------- Synthetic frames ---------------- */
 
-/* 3x5 點陣數字 */
+/* 3x5 bitmap digits */
 static const uint16_t k_digits[10] = {
 	0x7B6F, /* 0: 111 101 101 101 111 */
 	0x2C97, /* 1: 010 110 010 010 111 */
@@ -50,7 +50,7 @@ static void draw_number(uint8_t *y, int w, int h, int x0, int y0, int scale, uin
 {
 	char s[16];
 	int n = snprintf(s, sizeof(s), "%u", number);
-	/* 黑底 */
+	/* black background */
 	draw_rect_y(y, w, h, x0 - scale, y0 - scale, n * 4 * scale + scale, 7 * scale, 16);
 	for(int i = 0; i < n; i++)
 	{
@@ -64,7 +64,7 @@ static void draw_number(uint8_t *y, int w, int h, int x0, int y0, int scale, uin
 
 static void render_frame(uint8_t *y, uint8_t *uv, int w, int h, uint32_t t)
 {
-	/* 背景：往右移動的斜向漸層 */
+	/* background: diagonal gradient moving right */
 	for(int r = 0; r < h; r++)
 	{
 		uint8_t *row = y + (size_t)r * (size_t)w;
@@ -72,7 +72,7 @@ static void render_frame(uint8_t *y, uint8_t *uv, int w, int h, uint32_t t)
 		for(int c = 0; c < w; c++)
 			row[c] = (uint8_t)(32u + ((uint32_t)c + off) % 192u);
 	}
-	/* 8 條彩色直條（UV） */
+	/* 8 colored vertical bars (UV) */
 	static const uint8_t bars[8][2] = {
 		{ 128, 128 }, { 44, 142 }, { 156, 44 }, { 72, 58 }, { 184, 198 }, { 100, 212 }, { 212, 114 }, { 128, 128 },
 	};
@@ -86,13 +86,13 @@ static void render_frame(uint8_t *y, uint8_t *uv, int w, int h, uint32_t t)
 			row[2 * c + 1] = bars[b][1];
 		}
 	}
-	/* 左右來回移動的白色方塊 */
+	/* white square moving back and forth horizontally */
 	int span = w - h / 6;
 	int pos = (int)((t * 8u) % (uint32_t)(2 * span));
 	if(pos > span)
 		pos = 2 * span - pos;
 	draw_rect_y(y, w, h, pos, h / 2 - h / 12, h / 6, h / 6, 235);
-	/* 影格計數 */
+	/* frame counter */
 	draw_number(y, w, h, w / 40, h / 24, h / 45, t);
 }
 
@@ -130,7 +130,7 @@ static void *generator_thread(void *arg)
 		}
 		frame++;
 		render_frame(dst, dst + (size_t)g->w * (size_t)g->h, g->w, g->h, frame);
-		uint64_t t_cap = mono_ns(); /* 影格「可用」的時間 */
+		uint64_t t_cap = mono_ns(); /* time the frame becomes "available" */
 		shm_ring_commit(g->ring, (uint32_t)g->w, (uint32_t)g->h, RPB_FMT_NV12, (uint32_t)g->w, (uint32_t)g->w,
 				(uint32_t)need, t_cap, ts, frame, 0);
 		double rms = (double)(t_cap - ts) / 1e6;
@@ -163,7 +163,7 @@ static void *generator_thread(void *arg)
 		next += period;
 		if(now > next + period)
 		{
-			/* 落後超過一張：直接跳到下一個時間點 */
+			/* more than one frame behind: jump straight to the next time slot */
 			uint64_t behind = (now - next) / period;
 			skipped += (uint32_t)behind;
 			next += behind * period;
@@ -172,7 +172,7 @@ static void *generator_thread(void *arg)
 	return NULL;
 }
 
-/* ---------------- 模擬的「送到 PS5」 ---------------- */
+/* ---------------- Simulated "send to PS5" ---------------- */
 
 typedef struct {
 	uint64_t count;
@@ -185,7 +185,7 @@ static void apply_log(const rpb_pad_t *pad, ArbSource source, void *user)
 	SimSink *s = user;
 	s->count++;
 	uint64_t now = mono_ns();
-	/* 每秒最多 10 行，避免搖桿連續變化時洗版 */
+	/* at most 10 lines per second, so continuous stick changes do not flood the log */
 	if(rp_log_verbosity() < 1 && s->last_log_ns && now - s->last_log_ns < 100 * NS_PER_MS)
 	{
 		s->suppressed++;
@@ -283,7 +283,7 @@ int cmd_selftest(int argc, char **argv)
 	static VideoStats vstats;
 	video_stats_init(&vstats);
 	static atomic_bool session_flag;
-	atomic_init(&session_flag, true); /* 模擬器也設定 TEL_SESSION */
+	atomic_init(&session_flag, true); /* the simulator sets TEL_SESSION too */
 	static SimSink sink;
 	memset(&sink, 0, sizeof(sink));
 

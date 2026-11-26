@@ -1,4 +1,4 @@
-// rpbridge run：開 PS5 Remote Play session（LAN），影像 → 共享記憶體，UDP 指令／實體手把 → 仲裁 → PS5。
+// rpbridge run: open a PS5 Remote Play session (LAN); video -> shared memory; UDP commands / physical controller -> arbitration -> PS5.
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "commands.h"
 
@@ -23,7 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define RP_EXIT_LOGIN_PIN 4 /* 主機要求登入密碼但沒有設定 */
+#define RP_EXIT_LOGIN_PIN 4 /* console asks for the login passcode but none is configured */
 
 typedef struct {
 	ChiakiSession session;
@@ -69,7 +69,7 @@ static void event_cb(ChiakiEvent *e, void *user)
 			LOGI("session", "Connected: Remote Play stream started (controller state starts neutral)");
 			break;
 		case CHIAKI_EVENT_LOGIN_PIN_REQUEST:
-			/* 這個回呼在 libchiaki 持有 session state_mutex 時被呼叫，不能在這裡直接 set_login_pin（會死結），交給主執行緒 */
+			/* This callback runs while libchiaki holds the session state_mutex; calling set_login_pin directly here would deadlock, so hand it to the main thread */
 			atomic_store(&ctx->pin_incorrect, e->login_pin_request.pin_incorrect);
 			atomic_store(&ctx->pin_requested, true);
 			break;
@@ -105,7 +105,7 @@ static void event_cb(ChiakiEvent *e, void *user)
 			break;
 		case CHIAKI_EVENT_RUMBLE:
 		{
-			/* 震動：GTA6 撞擊時可能會震 → 碰撞偵測的訊號（先記錄，之後轉進遙測） */
+			/* Rumble: GTA6 may rumble on impact -> collision-detection signal (logged for now, to be fed into telemetry later) */
 			static uint8_t last_l = 0, last_r = 0;
 			uint8_t l = e->rumble.left, r = e->rumble.right;
 			if(l != last_l || r != last_r)
@@ -134,8 +134,8 @@ static void apply_to_ps5(const rpb_pad_t *pad, ArbSource source, void *user)
 {
 	RunCtx *ctx = user;
 	ChiakiControllerState st;
-	chiaki_controller_state_set_idle(&st); /* 觸控、陀螺儀、加速度維持閒置值 */
-	st.buttons = pad->buttons & 0xFFFFu;   /* 只有 ChiakiControllerButton（bit 0..15） */
+	chiaki_controller_state_set_idle(&st); /* touch, gyro, accelerometer stay at idle values */
+	st.buttons = pad->buttons & 0xFFFFu;   /* ChiakiControllerButton only (bits 0..15) */
 	st.l2_state = pad->l2;
 	st.r2_state = pad->r2;
 	st.left_x = pad->lx;
@@ -162,7 +162,7 @@ static void usage(void)
 		"  --cmd-port N          Command UDP port (default 47001)\n"
 		"  --telem-port N        Telemetry UDP port (default 47002)\n"
 		"  --allow-buttons MASK  Button bits the autopilot may press (ChiakiControllerButton; default 0 = block all)\n"
-		"  --intercept-buttons MASK  Physical gamepad buttons not passed to the console (gestures for opbridge; default 0x2000 = Create)\n"
+		"  --intercept-buttons MASK  Physical gamepad buttons not passed to the console (gestures for your controller program; default 0x2000 = Create)\n"
 		"  --human-deadzone N    Radial deadzone for physical gamepad sticks (0-16000, default 2600, about 8%%; prevents drift when the in-game deadzone is 0)\n"
 		"  --no-merge-gas        Turn off throttle merge (default: pressing only R2 while the autopilot drives accelerates; the autopilot keeps steering)\n"
 		"  --no-gamepad          Do not use physical gamepads on the Mac\n"
@@ -183,7 +183,7 @@ int cmd_run(int argc, char **argv)
 	long keepalive_s = 180;
 	ChiakiCodec codec = CHIAKI_CODEC_H264;
 	uint32_t allow_buttons = 0;
-	uint32_t intercept_buttons = 0x2000; /* CHIAKI_CONTROLLER_BUTTON_SHARE（DualSense 的 Create 鍵） */
+	uint32_t intercept_buttons = 0x2000; /* CHIAKI_CONTROLLER_BUTTON_SHARE (the DualSense Create button) */
 	long human_deadzone = 2600;
 	bool merge_gas = true;
 
@@ -332,7 +332,7 @@ int cmd_run(int argc, char **argv)
 	atomic_init(&ctx->pin_requested, false);
 	atomic_init(&ctx->pin_incorrect, false);
 
-	int rc = 0; /* 0 正常結束、1 設定／啟動錯誤、2 連線中斷、4 需要登入密碼（RP_EXIT_LOGIN_PIN） */
+	int rc = 0; /* 0 normal exit, 1 config/startup error, 2 connection lost, 4 login passcode required (RP_EXIT_LOGIN_PIN) */
 	static VideoStats vstats;
 	video_stats_init(&vstats);
 	static ShmRing ring;
@@ -375,7 +375,7 @@ int cmd_run(int argc, char **argv)
 	ci.video_profile_auto_downgrade = true;
 	ci.enable_keyboard = false;
 	ci.enable_dualsense = true;
-	/* 音訊一律在 takion 層丟棄（不解碼、不播放）；--no-video 時影像也丟棄 */
+	/* Audio is always dropped at the takion layer (not decoded, not played); with --no-video, video is dropped too */
 	ci.audio_video_disabled = no_video ? CHIAKI_AUDIO_VIDEO_DISABLED : CHIAKI_AUDIO_DISABLED;
 	ci.auto_regist = false;
 	ci.holepunch_session = NULL;
@@ -429,7 +429,7 @@ int cmd_run(int argc, char **argv)
 	cc.video = no_video ? NULL : &vstats;
 	cc.ring = ring_ok ? &ring : NULL;
 
-	/* 手把一定要在主執行緒初始化（SDL／GameController.framework） */
+	/* The controller must be initialized on the main thread (SDL / GameController.framework) */
 	if(!no_gamepad)
 		gamepad_ok = gamepad_init();
 
@@ -475,7 +475,7 @@ int cmd_run(int argc, char **argv)
 					LOGE("session", "Wrong login passcode.");
 				LOGE("session", "The PS5 asks for the login passcode (the user's 4-digit console passcode, not the registration PIN). "
 						"Re-run with --login-pin 1234, set \"login_pin\" in the registration file, or turn the passcode off on the PS5: Settings -> Users and Accounts -> Login Settings -> Login Passcode.");
-				rc = RP_EXIT_LOGIN_PIN; /* 不會自己好：外層 run_bridge.sh 遇到就退避，不要每 3 秒敲一次 PS5 */
+				rc = RP_EXIT_LOGIN_PIN; /* Will not resolve by itself: the outer run_bridge.sh backs off on this exit code instead of hitting the PS5 every 3 s */
 				break;
 			}
 		}
@@ -492,7 +492,7 @@ int cmd_run(int argc, char **argv)
 	}
 
 cleanup:
-	/* 1) 停控制迴圈：結束前輸出中立狀態並送最後一筆遙測 */
+	/* 1) Stop the control loop: before exiting it outputs a neutral state and sends the final telemetry record */
 	if(control_ok)
 		control_stop(control);
 	else if(session_ok)
@@ -501,13 +501,13 @@ cleanup:
 		chiaki_controller_state_set_idle(&idle);
 		chiaki_session_set_controller_state(&ctx->session, &idle);
 	}
-	/* 2) 給 feedback sender 時間把中立狀態送出去（按鈕／扳機的歷史事件會在 20/50/100/200 ms 重送） */
+	/* 2) Give the feedback sender time to send the neutral state (button/trigger history events are resent at 20/50/100/200 ms) */
 	if(session_ok && atomic_load(&ctx->connected))
 	{
 		LOGI("run", "Sent neutral state; waiting 250 ms for the console to receive it...");
 		sleep_ms(250);
 	}
-	/* 3) 乾淨地結束 session */
+	/* 3) Shut the session down cleanly */
 	if(session_ok)
 	{
 		if(!atomic_load(&ctx->quit))
