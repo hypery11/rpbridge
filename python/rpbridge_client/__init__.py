@@ -14,4 +14,4 @@ from .shm import FrameRingReader  # noqa: F401
 from .types import Frame  # noqa: F401
 from .udp import CommandSender, TelemetryReceiver  # noqa: F401
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"

@@ -7,7 +7,7 @@
 #   cmake --build build --target rpbridge
 cmake_minimum_required(VERSION 3.20)
 
-project(rpbridge VERSION 0.1.0 LANGUAGES C)
+project(rpbridge VERSION 0.1.1 LANGUAGES C)
 
 if(NOT APPLE)
 	message(FATAL_ERROR "rpbridge supports macOS only (VideoToolbox, CLOCK_UPTIME_RAW)")

@@ -1,6 +1,6 @@
 [project]
 name = "rpbridge-client"
-version = "0.1.0"
+version = "0.1.1"
 description = "Python client for rpbridge: console frames from shared memory, controller commands over UDP"
 readme = "README.md"
 license = "MIT"

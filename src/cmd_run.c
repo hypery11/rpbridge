@@ -451,6 +451,7 @@ int cmd_run(int argc, char **argv)
 
 	uint64_t next_video_check = mono_ns() + 5 * NS_PER_S;
 	uint32_t last_frames = 0;
+	int stalled_checks = 0;
 	while(!g_stop_requested && !atomic_load(&ctx->quit))
 	{
 		if(gamepad_ok)
@@ -485,7 +486,21 @@ int cmd_run(int argc, char **argv)
 		{
 			uint32_t f = atomic_load(&vstats.frames);
 			if(atomic_load(&ctx->connected) && f == last_frames)
+			{
 				LOGW("video", "No new frame in 5 s (%u decoded so far)", f);
+				/* 2026-12-22: a short network change on the Mac (DHCP renewal or Wi-Fi re-association) made every send fail with
+				 * "Can't assign requested address"; the session never recovered and never ended, so run_bridge.sh did not reconnect
+				 * and the picture stood still until rpbridge was killed by hand (twice in 15 minutes, the game driving on unseen).
+				 * The console streams all the time, paused map and menus included, so 15 s without a picture is a dead session. */
+				if(++stalled_checks >= 3)
+				{
+					LOGE("video", "No new frame for 15 s: the session is dead; exiting so that run_bridge.sh reconnects");
+					rc = 2;
+					break;
+				}
+			}
+			else
+				stalled_checks = 0;
 			last_frames = f;
 			next_video_check = now + 5 * NS_PER_S;
 		}
